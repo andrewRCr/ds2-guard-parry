@@ -151,6 +151,17 @@ def readme(name, folder, frames):
                  'animation (below)') if standard else 'a flat 7 frames for every shield and weapon, greatshields too')
 
 
+# Without explicit modes zipfile stores 0o600 with no directory bit, and unzip on Linux then makes folders that
+# can't be opened (seen 2026-11-27).
+DIR_MODE, FILE_MODE = 0o40755, 0o100644
+
+
+def entry(path, mode):
+    zi = zipfile.ZipInfo(path, LOCAL_NOW)
+    zi.external_attr = mode << 16 | (0x10 if path.endswith('/') else 0)
+    return zi
+
+
 def main():
     game_tae, clang, outdir = sys.argv[1:4]
     os.makedirs(outdir, exist_ok=True)
@@ -167,11 +178,13 @@ def main():
         dst = os.path.join(outdir, f'{name}.zip')
         with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for path in (f'{folder}/', f'{folder}/timeact/', f'{folder}/timeact/chr/'):
-                z.writestr(zipfile.ZipInfo(path, LOCAL_NOW), b'')
+                z.writestr(entry(path, DIR_MODE), b'')
             for path, data in files:
-                z.writestr(zipfile.ZipInfo(path, LOCAL_NOW), data, zipfile.ZIP_DEFLATED)
+                z.writestr(entry(path, FILE_MODE), data, zipfile.ZIP_DEFLATED)
         back = zipfile.ZipFile(dst)
         assert back.testzip() is None
+        for i in back.infolist():   # Unix modes, so Linux and Steam Deck unzips make readable folders and files
+            assert i.external_attr >> 16 == (DIR_MODE if i.is_dir() else FILE_MODE), (i.filename, oct(i.external_attr))
         got = {n: back.read(n) for n in back.namelist() if not n.endswith('/')}
         assert got == dict(files), dst
         print(f'{dst}: {len(files)} files, ' + ', '.join(f'{p.rsplit("/", 1)[-1]} {sha(d)[:16]}' for p, d in files))
