@@ -44,8 +44,8 @@ VARIANTS = {
 }
 # The guard-raise animations (AABB0010: AA the family, BB 32/33/34): 20 fists, claws, whips; 25 spears, halberds,
 # lances, scythes, twinblades, staffs; 29 swords, daggers, katanas; 36 greatswords, greataxes, great hammers; 44/45/46
-# small shields, medium shields, greatshields. Axes and hammers (family 21) have none of their own: one check played
-# 29's (open; 6 frames either way). A few weapons use another class's guard (README.md).
+# small shields, medium shields, greatshields. Axes and hammers (family 21) have none of their own and play 29's
+# (the Mace, checked in game). A few weapons use another class's guard (README.md).
 RAISES = [20320010, 20330010, 25330010, 29330010, 36330010, 44320010, 44340010, 45320010, 45340010, 46320010,
           46340010]
 

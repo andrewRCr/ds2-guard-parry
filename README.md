@@ -28,7 +28,7 @@ Two parts, loaded by Mod Engine 1 (0.1.16): the mod folder holds the player TAE 
   each of the 11 raise animations, parameters (0, window frames at 30 fps, 1, 0x47505259). The last marks the event as
   Guard Parry's. Standard: families 20/29/44 6 frames, 25 5, 36 4, 45 4, 46 0; Extended: 7 everywhere. A weapon's
   family is WeaponTypeParam +0x0C (AABBCC, AA the family); family 21 (axes, hammers, chimes, torches) has no raise
-  animation of its own (one check suggests it plays the family-29 raise; open). Thirteen weapons use another class's family (`release.py`'s table).
+  animation of its own (the Mace plays the family-29 raise). Thirteen weapons use another class's family (`release.py`'s table).
 - **The DLL** (`src/guardparry.c`, for the exe with PE timestamp 0x6322ef1d; anything else: no change):
   - *The window:* the game's handler for 1220 (`ChrMorphemeTimeActTrackParryCtrl`) would raise the parry counter
     (`[chr+0xb8]+0x550`) only for the last part of the event, sized by the right-hand weapon. For marked events the DLL
