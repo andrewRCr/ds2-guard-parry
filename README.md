@@ -2,6 +2,8 @@
 
 Goal: as in my Guard Parry for DS3, DSR and Elden Ring, the first frames of raising a guard parry.
 
+Status (2026-11-27): 1.0 built and tested; publishing held for the outlier weapons (`RELEASE.md`, Held).
+
 ## The 2024 attempt (read 2026-11-26)
 
 ModEngine 1 with an override folder holding the player TAE (`timeact/chr/c000100_pl.tae`, Player Enhancements'
@@ -17,9 +19,38 @@ version plus event 1220, parameters 0,0,1,0, from 0 s in five animations) and a 
 - **File defects** written by the DSAnimStudio of the time: stray values (0x30001, 0x30002) in the field every one of
   the game's 5,493 events leaves at 0, and three event groups whose type block points at the start of the file.
 
-## Test 1 (2026-11-26 8:17 pm)
+## How 1.0 works
 
-The game's own TAE plus 1220 (0,0,1,0) from 0 s on all 11 raise animations, built with `tools/tae_addevent.py`
-(windows: 0.1667 s on 25330010; 0.2 s on 20320010, 20330010, 29330010; 0.1333 s on 36330010, 45320010, 45340010,
-46320010, 46340010; 0.3 s on 44320010, 44340010). Every event and group has the game's own layout. Question: does
-coverage alone make it reliable, and which situations still miss?
+Two parts, loaded by Mod Engine 1 (0.1.16): the mod folder holds the player TAE and `guardparry.dll`, which
+`modengine.ini` chains (`chainDInput8DLLPath`).
+
+- **The TAE** (`timeact/chr/c000100_pl.tae`): the game's own, plus event 1220 (in a 1220 event group) over 0-1/3 s in
+  each of the 11 raise animations, parameters (0, window frames at 30 fps, 1, 0x47505259). The last marks the event as
+  Guard Parry's. Standard: families 20/29/44 6 frames, 25 5, 36 4, 45 4, 46 0; Extended: 7 everywhere. A weapon's
+  family is WeaponTypeParam +0x0C (AABBCC, AA the family); family 21 (axes, hammers, chimes, torches) has no raise
+  animation of its own (one check suggests it plays the family-29 raise; open). Thirteen weapons use another class's family (`release.py`'s table).
+- **The DLL** (`src/guardparry.c`, for the exe with PE timestamp 0x6322ef1d; anything else: no change):
+  - *The window:* the game's handler for 1220 (`ChrMorphemeTimeActTrackParryCtrl`) would raise the parry counter
+    (`[chr+0xb8]+0x550`) only for the last part of the event, sized by the right-hand weapon. For marked events the DLL
+    raises it on the raise's first frame and lowers it after the event's frame count, one window per raise. The
+    player's per-frame update closes a window that outlives its event (the raise clip hands off to the hold at about
+    183 ms).
+  - *Guard recovery:* for 533 ms after the player's guard stance rises, the guard action (mapped action bit 1) reads
+    as held. It is forced right after the pad manipulator maps the frame's input, through the key bindings (its one
+    call to the mapping function is redirected), so controller and keyboard alike, any binding. A raise during the
+    lowering skips the raise animation: it gets the lock and a window of the last full raise's length.
+
+## Build
+
+    release.py <the game's c000100_pl.tae (UXM unpack)> <llvm-mingw 20261117 x86_64-w64-mingw32-clang> <out dir>
+
+It checks the game's TAE by checksum, adds the events with `tools/tae_addevent.py`, sets their end time and
+parameters, and checks both TAEs and the DLL against the tested builds. `RELEASE.md` has what to upload and the
+checks.
+
+## Tested (2026-11-26 to 11-27)
+
+Tests 1-12 changed only game data (the TAE's windows, regulation rows, the animation network). They parried only
+some of the time, because the game's handler opens the window late and sizes it by weapon. From test 13 a DLL: tests
+13-17 built and measured its window (the counter up 199-201 ms for 6 frames). Tests 18-21 built guard recovery: an XInput lock first, then the mapped guard action, working on keyboard
+and controller (11-27 2:00 pm). Release candidate 1, Standard, 2:46 pm: all worked as expected.
