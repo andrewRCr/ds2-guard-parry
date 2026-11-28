@@ -31,8 +31,9 @@
 //    guard keeps the guard stance, so the lock would otherwise hold guard through it and after it). If the guard
 //    drops while forced, the lock lets go too. A raise during the guard's lowering is locked as well.
 //
-// Reads of game memory go through ReadProcessMemory, so a bad pointer fails the read instead of the game. Settings
-// and the log (guardparry.ini, guardparry.log) sit beside the DLL.
+// Reads of game memory go through ReadProcessMemory, so a bad pointer fails the read instead of the game. The DLL
+// ships as DS2_GuardParry.dll; its settings and log (DS2_GuardParry.ini, DS2_GuardParry.log) sit beside it under
+// those names whatever the DLL itself is called.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdarg.h>
@@ -40,7 +41,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define VERSION "1.0-rc6"
+#define VERSION "1.0-rc7"
 #define EXPECT_TIMESTAMP 0x6322ef1du
 
 #define RVA_PLAYER_ACT_VT 0x10e4968u    // PlayerActionCtrl
@@ -322,14 +323,14 @@ static DWORD WINAPI worker(LPVOID unused) {
     DWORD n = GetModuleFileNameW(g_self, dir, MAX_PATH);
     while (n && dir[n - 1] != L'\\' && dir[n - 1] != L'/') n--;
     dir[n] = 0;
-    _snwprintf(path, MAX_PATH, L"%lsguardparry.ini", dir);
+    _snwprintf(path, MAX_PATH, L"%lsDS2_GuardParry.ini", dir);
     GetPrivateProfileStringW(L"main", L"windows", L"standard", win, 32, path);
     int bad_windows = _wcsicmp(win, L"standard") && _wcsicmp(win, L"extended");
     g_extended = !_wcsicmp(win, L"extended");
     g_lock = GetPrivateProfileIntW(L"main", L"lock", 1, path) != 0;
     g_loglevel = GetPrivateProfileIntW(L"main", L"log", 1, path);
     if (g_loglevel > 0) {
-        _snwprintf(path, MAX_PATH, L"%lsguardparry.log", dir);
+        _snwprintf(path, MAX_PATH, L"%lsDS2_GuardParry.log", dir);
         g_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     }
     g_t0 = GetTickCount64();
