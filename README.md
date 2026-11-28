@@ -52,5 +52,6 @@ checks.
 
 Tests 1-12 changed only game data (the TAE's windows, regulation rows, the animation network). They parried only
 some of the time, because the game's handler opens the window late and sizes it by weapon. From test 13 a DLL: tests
-13-17 built and measured its window (the counter up 199-201 ms for 6 frames). Tests 18-21 built guard recovery: an XInput lock first, then the mapped guard action, working on keyboard
-and controller (11-27 2:00 pm). Release candidate 1, Standard, 2:46 pm: all worked as expected.
+13-17 built and measured its window (the counter up 199-201 ms for 6 frames). Tests 18-21 built guard recovery: an
+XInput lock first, then the mapped guard action, working on keyboard and controller (tested in game 2026-11-27).
+Release candidate 1, Standard (2026-11-27): all worked as expected.
