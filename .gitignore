@@ -1,0 +1,5 @@
+# Builds and logs
+build/
+releases/
+*.dll
+*.log

@@ -29,7 +29,7 @@ Two parts, loaded by Mod Engine 1 (0.1.16): the mod folder holds the player TAE 
   Guard Parry's. Standard: families 20/29/44 6 frames, 25 5, 36 4, 45 4, 46 0; Extended: 7 everywhere. A weapon's
   family is WeaponTypeParam +0x0C (AABBCC, AA the family); family 21 (axes, hammers, chimes, torches) has no raise
   animation of its own (the Mace plays the family-29 raise). Thirteen weapons use another class's family (`release.py`'s table).
-- **The DLL** (`src/guardparry.c`, for the exe with PE timestamp 0x6322ef1d; anything else: no change):
+- **The DLL** (then `src/guardparry.c`, for the exe with PE timestamp 0x6322ef1d; anything else: no change):
   - *The window:* the game's handler for 1220 (`ChrMorphemeTimeActTrackParryCtrl`) would raise the parry counter
     (`[chr+0xb8]+0x550`) only for the last part of the event, sized by the right-hand weapon. For marked events the DLL
     raises it on the raise's first frame and lowers it after the event's frame count, one window per raise. The
@@ -40,7 +40,27 @@ Two parts, loaded by Mod Engine 1 (0.1.16): the mod folder holds the player TAE 
     call to the mapping function is redirected), so controller and keyboard alike, any binding. A raise during the
     lowering skips the raise animation: it gets the lock and a window of the last full raise's length.
 
-## Build
+## Source and tests
+
+The DLL is C++20, in `src/`:
+
+- `guardparry.cpp`: the start-up (settings, log, build checks) and the two hooks;
+- `rules.hpp`: when a window opens and closes and when guard recovery holds the guard, called by the hooks;
+- `game.hpp`: the game build's addresses, the character fields read, and the code expected where it hooks;
+- `modkit/`: a copy of modkit, the code DLL mods share (MIT, its own `LICENSE`), written by modkit's sync tool and
+  never edited here.
+
+    python3 tests/run.py <llvm-mingw 20261117 x86_64-w64-mingw32-clang++> [--wine <wine>] [--exe <DarkSoulsII.exe>]
+
+builds `DS2_GuardParry.dll` into `build/` and runs the tests, one named case each: the rules with made-up frames;
+the build checks against a made-up image of the game's memory, and against the game's own exe with `--exe`; and the
+built DLL loaded in another program under Wine, where it must log its settings and change nothing. 1.0-rc8, the first
+C++ build, passed all 41 cases on 2026-11-29 (DLL sha256 `a38cb1797c056711…`); it hasn't run in game yet.
+
+## Build (1.0 with the TAE, as first built)
+
+`release.py` still builds that version, from `src/guardparry.c` as it was then; it is to be reworked for the
+DLL-only build.
 
     release.py <the game's c000100_pl.tae (UXM unpack)> <llvm-mingw 20261117 x86_64-w64-mingw32-clang> <out dir>
 

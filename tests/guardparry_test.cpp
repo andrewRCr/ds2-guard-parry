@@ -1,0 +1,657 @@
+// SPDX-License-Identifier: MIT
+
+// guardparry_test.cpp: Guard Parry's tests, one function per case.
+//
+//   guardparry_test.exe --dll <DS2_GuardParry.dll> [--exe <DarkSoulsII.exe>] [case ...]
+//
+// The rules (rules.hpp) are called with made-up frames and a stand-in parry counter, at 60 fps. The build checks
+// (game.hpp) run against a made-up image of the game's memory, and against the real game's exe when --exe gives it,
+// mapped here as Windows would map it. The built DLL is loaded the way the game loads it, by a child process of this
+// program, each time from a folder of its own with the settings the case writes; on this program, which isn't the
+// game, it must log its settings and change nothing. Runs every case, or only the ones named; exit status 0 if all
+// pass.
+#include "../src/game.hpp"
+#include "../src/rules.hpp"
+
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+static int g_checks;
+static const char *g_case;
+static bool g_case_failed, g_skipped;
+static const wchar_t *g_dll, *g_exe;
+
+static void check(bool ok, const char *what, int line) {
+    g_checks++;
+    if (ok) return;
+    g_case_failed = true;
+    printf("FAIL  %s: %s (line %d)\n", g_case, what, line);
+}
+#define CHECK(cond) check((cond), #cond, __LINE__)
+
+static void skip(const char *why) {
+    g_skipped = true;
+    printf("skip  %s: %s\n", g_case, why);
+}
+
+// ---- The rules ---------------------------------------------------------------------------------------------------
+
+using game::ACT_GUARD;
+constexpr uint32_t ACT_ATTACK = 0x80;     // another mapped action
+constexpr uint32_t MEDIUM = 45320010;     // a medium shield's raise: 4 frames in Standard
+constexpr uint32_t GREATSHIELD = 46320010;
+constexpr uint64_t FRAME = 16667;         // one 60 fps update, in microseconds
+
+// Every log line the rules write, for the cases that check what they said.
+static char g_log[8192];
+static size_t g_log_n;
+static void capture(void *, const char *text, size_t n) {
+    if (g_log_n + n < sizeof g_log) memcpy(g_log + g_log_n, text, n), g_log_n += n, g_log[g_log_n] = 0;
+}
+static bool logged(const char *s) { return strstr(g_log, s) != nullptr; }
+
+// The game's parry counter, as the rules see it.
+struct FakeCounter {
+    uint32_t value = 0;
+    bool readable = true;   // raise can read the counter
+    bool lowerable = true;  // lower finds the same state object and can read the counter
+    int raised = 0, lowered = 0;
+    bool raise(uint32_t &before, uint32_t &after) {
+        if (!readable) return false;
+        before = value++, after = value, raised++;
+        return true;
+    }
+    void lower(uint32_t &before, uint32_t &after) {
+        if (lowerable && value) before = value--, after = value, lowered++;
+    }
+};
+
+// The local player, a frame at a time: each frame maps the input, then updates.
+struct Sim {
+    gp::Player p = {};
+    gp::Settings s;
+    FakeCounter c;
+    uint32_t stance = 0;
+    uint64_t now = 10000000;  // 10 s in: the game's clock is well past 0 when anyone plays
+
+    gp::Mapped map(uint32_t pressed, uint32_t held, uint32_t released) {
+        return gp::map_frame(p, {pressed, held, released}, now, s.lock);
+    }
+    void update(uint32_t stance1, uint32_t guard_id = MEDIUM) {
+        gp::Frame f = {now, stance, stance1, guard_id, stance1 ? 1u : 0u};
+        gp::update(p, f, s, c);
+        stance = stance1;
+    }
+    // A frame on which the player raises their guard with the button (pressed and held).
+    void press_and_raise(uint32_t guard_id = MEDIUM) {
+        map(ACT_GUARD, ACT_GUARD, 0);
+        update(2, guard_id);
+    }
+    void next(uint64_t frame = FRAME) { now += frame; }
+};
+
+static void raise_frames_follow_the_raise_family_in_standard() {
+    CHECK(gp::raise_frames(44320010, false) == 6);
+    CHECK(gp::raise_frames(MEDIUM, false) == 4);
+    CHECK(gp::raise_frames(GREATSHIELD, false) == 0);
+    CHECK(gp::raise_frames(25330010, false) == 5);
+    CHECK(gp::raise_frames(29330010, false) == 6);
+    CHECK(gp::raise_frames(36330010, false) == 4);
+}
+
+static void raise_frames_are_7_for_every_raise_in_extended() {
+    for (const auto &r : gp::RAISES) CHECK(gp::raise_frames(r.anim, true) == 7);
+}
+
+static void raise_frames_reject_an_animation_that_isnt_a_raise() {
+    CHECK(gp::raise_frames(12345678, false) == -1);
+    CHECK(gp::raise_frames(12345678, true) == -1);
+}
+
+static void a_raise_with_guard_opens_the_window_and_starts_guard_recovery() {
+    Sim t;
+    t.press_and_raise();
+    CHECK(t.c.value == 1 && t.c.raised == 1);
+    CHECK(t.p.win_open && t.p.win_start == t.now && t.p.win_len == 133333);
+    CHECK(t.p.lock_on && t.p.lock_until == t.now + 533000);
+    CHECK(logged("window open, 4 frames (45320010), parry counter 0>1"));
+}
+
+static void the_window_closes_on_the_update_nearest_its_length() {
+    Sim t;
+    t.press_and_raise();
+    for (int i = 0; i < 7; i++) t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    CHECK(t.p.win_open && t.c.value == 1);  // 117 ms
+    t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    CHECK(!t.p.win_open && t.c.value == 0);  // 133 ms
+    CHECK(logged("window closed at 133 ms, parry counter 1>0"));
+}
+
+static void the_window_closes_up_to_half_a_frame_early_rather_than_a_frame_late() {
+    Sim t;
+    t.press_and_raise();
+    for (int i = 0; i < 7; i++) t.next(16600), t.map(0, ACT_GUARD, 0), t.update(2);
+    CHECK(t.p.win_open);
+    t.next(16600), t.map(0, ACT_GUARD, 0), t.update(2);  // 132.8 ms: within 8 ms of 133.3, so this update closes it
+    CHECK(!t.p.win_open && logged("window closed at 132 ms"));
+}
+
+static void a_late_update_closes_the_window_late() {
+    Sim t;
+    t.press_and_raise();
+    t.now += 200000;
+    t.map(0, ACT_GUARD, 0), t.update(2);
+    CHECK(!t.p.win_open && logged("window closed at 200 ms"));
+}
+
+static void a_tap_keeps_the_full_window_and_the_guard_up() {
+    Sim t;
+    t.press_and_raise();
+    t.next();
+    gp::Mapped m = t.map(0, ACT_GUARD, 0);
+    CHECK(m.held == ACT_GUARD && m.released == 0);
+    t.update(2);
+    t.next();
+    m = t.map(0, 0, ACT_GUARD);  // let go at 33 ms: the game doesn't see it
+    CHECK(m.held == ACT_GUARD && m.released == 0);
+    t.update(2);
+    for (int i = 0; i < 6; i++) t.next(), t.map(0, 0, 0), t.update(2);
+    CHECK(!t.p.win_open && logged("window closed at 133 ms, parry counter 1>0"));
+    CHECK(t.p.lock_on);
+}
+
+static void guard_recovery_hands_back_the_release_when_it_ends() {
+    Sim t;
+    t.press_and_raise();
+    uint64_t start = t.now;
+    t.next(), t.map(0, 0, ACT_GUARD), t.update(2);
+    while (t.now + FRAME < start + gp::LOCK_US) {
+        t.next();
+        gp::Mapped m = t.map(0, 0, 0);
+        CHECK(m.held == ACT_GUARD && m.released == 0);
+        t.update(2);
+    }
+    t.next();
+    gp::Mapped m = t.map(0, 0, 0);
+    CHECK(m.held == 0 && m.released == ACT_GUARD);
+    t.update(2);
+    CHECK(!t.p.lock_on && logged("lock end at 5"));
+    t.next();
+    m = t.map(0, 0, 0);
+    CHECK(m.released == 0);  // the release edge is given once
+}
+
+static void a_second_press_while_forced_is_hidden() {
+    Sim t;
+    t.press_and_raise();
+    t.next(), t.map(0, ACT_GUARD, 0), t.update(2);  // the first mapping after the raise starts forcing
+    t.next(), t.map(0, 0, ACT_GUARD), t.update(2);
+    t.next();
+    gp::Mapped m = t.map(ACT_GUARD, ACT_GUARD, 0);
+    CHECK(m.pressed == 0 && m.held == ACT_GUARD);
+}
+
+static void another_action_lets_go_of_the_lock_and_closes_the_window() {
+    Sim t;
+    t.press_and_raise();
+    t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    t.next();
+    gp::Mapped m = t.map(ACT_ATTACK, ACT_GUARD | ACT_ATTACK, 0);  // attacking with guard still held
+    CHECK(!t.p.lock_on && m.held == (ACT_GUARD | ACT_ATTACK) && m.released == 0);
+    t.update(2);
+    CHECK(!t.p.win_open && t.c.value == 0 && logged("(another action pressed: 80)"));
+}
+
+static void an_attack_after_letting_go_gets_the_release_so_the_guard_stays_down() {
+    Sim t;
+    t.press_and_raise();
+    t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    t.next(), t.map(0, 0, ACT_GUARD), t.update(2);  // let go while forced
+    t.next();
+    gp::Mapped m = t.map(ACT_ATTACK, ACT_ATTACK, 0);
+    CHECK(m.held == ACT_ATTACK && m.released == ACT_GUARD);
+    CHECK(!t.p.lock_on && !t.p.forced);
+    t.update(2);
+    t.next();
+    m = t.map(0, 0, 0);
+    CHECK(m.held == 0 && m.released == 0);  // nothing holds guard afterwards
+}
+
+static void a_guard_break_closes_the_window_and_ends_guard_recovery() {
+    Sim t;
+    t.press_and_raise();
+    t.next(), t.map(0, ACT_GUARD, 0), t.update(0);
+    CHECK(!t.p.win_open && t.c.value == 0 && logged("(taken over)"));
+    CHECK(!t.p.lock_on && logged("lock let go at 16 ms (another action took over)"));
+}
+
+static void a_stance_drop_with_guard_only_forced_is_taken_over() {
+    Sim t;
+    t.press_and_raise();
+    t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    t.next(), t.map(0, 0, ACT_GUARD), t.update(2);  // let go: guard recovery holds it
+    t.next(), t.map(0, 0, 0), t.update(0);
+    CHECK(!t.p.win_open && logged("(taken over)"));
+}
+
+static void another_action_from_any_mapping_since_the_last_update_counts() {
+    Sim t;
+    t.press_and_raise();
+    t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    t.next(), t.map(ACT_ATTACK, ACT_GUARD | ACT_ATTACK, 0), t.map(0, ACT_GUARD, 0);  // two mappings, one update
+    t.update(2);
+    CHECK(!t.p.win_open && logged("(another action pressed: 80)"));
+}
+
+static void letting_go_without_guard_recovery_keeps_the_window() {
+    Sim t;
+    t.s.lock = false;
+    t.press_and_raise();
+    t.next(), t.map(0, 0, ACT_GUARD), t.update(0);  // the guard comes down: not held, not forced
+    CHECK(t.p.win_open && t.c.value == 1 && logged("guard let go at 16 ms"));
+    CHECK(!t.p.lock_on);
+}
+
+static void guard_recovery_off_never_changes_the_input() {
+    Sim t;
+    t.s.lock = false;
+    t.press_and_raise();
+    t.next();
+    gp::Mapped m = t.map(0, 0, ACT_GUARD);
+    CHECK(m.held == 0 && m.released == ACT_GUARD && !t.p.forced);
+}
+
+static void a_raise_during_an_open_window_opens_no_second_one() {
+    Sim t;
+    t.s.lock = false;
+    t.press_and_raise();
+    t.next(), t.map(0, 0, ACT_GUARD), t.update(0);
+    t.next(), t.press_and_raise();
+    CHECK(t.c.raised == 1 && t.c.value == 1 && t.p.win_open);
+}
+
+static void guard_recovery_restarts_only_300_ms_after_it_started() {
+    gp::Player p = {};
+    CHECK(gp::lock_start(p, 1000000, true));
+    CHECK(!gp::lock_start(p, 1299999, true) && p.lock_start == 1000000);
+    CHECK(gp::lock_start(p, 1300000, true) && p.lock_until == 1300000 + gp::LOCK_US);
+    gp::Player off = {};
+    CHECK(!gp::lock_start(off, 1000000, false) && !off.lock_on);
+}
+
+static void the_games_one_frame_twitch_gets_no_window_and_no_lock() {
+    Sim t;
+    t.p.guard_let_go = t.now - 1000000;  // let go a second before, during the attack
+    t.map(0, 0, 0), t.update(2);  // the stance rises with no guard input
+    CHECK(t.p.rise_pending && !t.p.win_open);
+    t.next(), t.map(0, 0, 0), t.update(0);
+    CHECK(!t.p.rise_pending && !t.p.win_open && !t.p.lock_on && t.c.raised == 0);
+    CHECK(logged("guard up for one frame only without guard held (45320010; let go 1000 ms before)"));
+}
+
+static void a_rise_without_guard_that_stays_up_counts_from_the_rise() {
+    Sim t;
+    t.map(0, 0, 0), t.update(2);
+    uint64_t rise = t.now;
+    t.next(), t.map(0, 0, 0), t.update(2);
+    CHECK(t.p.win_open && t.p.win_start == rise && t.p.lock_on && t.p.lock_start == rise);
+    CHECK(logged("counted from the rise"));
+}
+
+static void a_raise_with_another_action_pressed_opens_and_closes_at_once_with_no_lock() {
+    Sim t;
+    t.map(ACT_ATTACK, ACT_GUARD | ACT_ATTACK, 0);  // guard held, an attack pressed, and the stance rises
+    t.update(2);
+    CHECK(t.c.raised == 1 && t.c.value == 0 && !t.p.win_open && !t.p.lock_on);
+    CHECK(logged("no lock: another action pressed with the raise (80)"));
+    CHECK(logged("(another action pressed: 80)"));
+}
+
+static void a_rise_in_an_attacks_frame_without_guard_gets_a_window_but_no_lock() {
+    Sim t;
+    t.map(ACT_ATTACK, ACT_ATTACK, 0), t.update(2);
+    t.next(), t.map(0, 0, 0), t.update(2);  // still up: counted from the rise, with the attack pressed by then
+    CHECK(t.c.raised == 1 && t.p.win_open && !t.p.lock_on);
+    CHECK(logged("no lock: another action pressed with the raise (80)"));
+}
+
+static void another_action_in_the_guard_press_frame_counts_as_part_of_it() {
+    Sim t;
+    t.map(ACT_GUARD | ACT_ATTACK, ACT_GUARD | ACT_ATTACK, 0);
+    t.update(2);
+    CHECK(t.p.win_open && t.p.lock_on);
+}
+
+static void a_greatshield_gets_no_window_but_still_guard_recovery() {
+    Sim t;
+    t.press_and_raise(GREATSHIELD);
+    CHECK(!t.p.win_open && t.c.raised == 0 && t.p.lock_on);
+    CHECK(logged("guard raised with 46320010: no window (0 frames)"));
+}
+
+static void an_unknown_guard_animation_gets_no_window_but_still_guard_recovery() {
+    Sim t;
+    t.press_and_raise(12345678);
+    CHECK(!t.p.win_open && t.c.raised == 0 && t.p.lock_on);
+    CHECK(logged("guard raised with animation 12345678: not a guard raise, no window"));
+}
+
+static void a_counter_that_cant_be_read_opens_no_window() {
+    Sim t;
+    t.c.readable = false;
+    t.press_and_raise();
+    CHECK(!t.p.win_open && t.p.lock_on);
+}
+
+static void a_window_whose_counter_cant_be_lowered_is_forgotten_not_retried() {
+    Sim t;
+    t.press_and_raise();
+    t.c.lowerable = false;  // the character's state object went away (a load)
+    for (int i = 0; i < 8; i++) t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    CHECK(!t.p.win_open && t.c.lowered == 0 && logged("window closed at 133 ms, parry counter 0>0"));
+}
+
+static void extended_gives_a_medium_shield_7_frames() {
+    Sim t;
+    t.s.extended = true;
+    t.press_and_raise();
+    CHECK(t.p.win_len == 233333);
+}
+
+static void a_new_character_forgets_the_window_and_the_lock() {
+    Sim t;
+    t.press_and_raise();
+    t.next(), t.map(0, ACT_GUARD, 0), t.update(2);  // guard recovery forcing guard
+    gp::new_character(t.p);
+    CHECK(!t.p.win_open && !t.p.lock_on);
+    t.next();
+    gp::Mapped m = t.map(0, 0, 0);
+    CHECK(m.released == 0);  // no release edge carried over from the old character
+}
+
+static void a_new_character_forgets_a_pending_rise() {
+    Sim t;
+    t.map(0, 0, 0), t.update(2);
+    CHECK(t.p.rise_pending);
+    gp::new_character(t.p);
+    t.next(), t.map(0, 0, 0), t.update(2);
+    CHECK(!t.p.win_open && !t.p.lock_on && t.c.raised == 0);
+}
+
+// ---- The build checks --------------------------------------------------------------------------------------------
+
+// A made-up image of the game's memory: the PE header's timestamp, and the code and vtable slot Guard Parry checks.
+struct Image {
+    uint8_t *base;
+    size_t size = game::RVA_PLAYER_ACT_VT + 0x1000;
+    Image() {
+        base = (uint8_t *)VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        *(uint32_t *)(base + 0x3c) = 0x80;
+        *(uint32_t *)(base + 0x80 + 8) = game::EXPECT_TIMESTAMP;
+        memcpy(base + game::RVA_PLAYER_UPDATE, game::SIG_PLAYER_UPDATE, sizeof game::SIG_PLAYER_UPDATE);
+        memcpy(base + game::RVA_MAP, game::SIG_MAP, sizeof game::SIG_MAP);
+        aim_call(game::RVA_MAP);
+        slot() = (uint64_t)base + game::RVA_PLAYER_UPDATE;
+    }
+    ~Image() { VirtualFree(base, 0, MEM_RELEASE); }
+    void aim_call(uint32_t to) {
+        int32_t rel = (int32_t)(to - (game::RVA_MAP_CALL + 5));
+        base[game::RVA_MAP_CALL] = 0xe8;
+        memcpy(base + game::RVA_MAP_CALL + 1, &rel, 4);
+    }
+    uint64_t &slot() { return ((uint64_t *)(base + game::RVA_PLAYER_ACT_VT))[game::SLOT_PLAYER_UPDATE]; }
+};
+
+static void the_checks_pass_on_a_made_up_image_of_the_game() {
+    Image img;
+    CHECK(modkit::pe_timestamp(img.base) == game::EXPECT_TIMESTAMP);
+    CHECK(game::matches(img.base));
+}
+
+static void the_checks_fail_if_another_mod_hooked_the_update_slot() {
+    Image img;
+    img.slot() = 0x12345678;
+    CHECK(!game::matches(img.base));
+}
+
+static void the_checks_fail_if_the_mapping_call_goes_elsewhere() {
+    Image img;
+    img.aim_call(game::RVA_MAP + 0x10);
+    CHECK(!game::matches(img.base));
+}
+
+static void the_checks_fail_if_the_hooked_code_differs() {
+    Image a, b;
+    a.base[game::RVA_PLAYER_UPDATE + 3] ^= 0xff;
+    b.base[game::RVA_MAP + 15] ^= 0xff;
+    CHECK(!game::matches(a.base));
+    CHECK(!game::matches(b.base));
+}
+
+// The exe mapped as Windows maps it, at an address of its own: its headers and sections at their RVAs, and its base
+// relocations applied, so a pointer in its data (the vtable slot) holds the address it would at run time.
+static uint8_t *map_exe(const wchar_t *path, size_t *size) {
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return nullptr;
+    DWORD n = GetFileSize(f, nullptr), got = 0;
+    uint8_t *file = (uint8_t *)VirtualAlloc(nullptr, n, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    bool ok = file && ReadFile(f, file, n, &got, nullptr) && got == n;
+    CloseHandle(f);
+    if (!ok) return nullptr;
+    auto *nt = (IMAGE_NT_HEADERS64 *)(file + *(uint32_t *)(file + 0x3c));
+    *size = nt->OptionalHeader.SizeOfImage;
+    uint8_t *img = (uint8_t *)VirtualAlloc(nullptr, *size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    memcpy(img, file, nt->OptionalHeader.SizeOfHeaders);
+    IMAGE_SECTION_HEADER *sec = IMAGE_FIRST_SECTION(nt);
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++)
+        memcpy(img + sec[i].VirtualAddress, file + sec[i].PointerToRawData,
+               sec[i].SizeOfRawData < sec[i].Misc.VirtualSize ? sec[i].SizeOfRawData : sec[i].Misc.VirtualSize);
+    int64_t delta = (int64_t)((uint64_t)img - nt->OptionalHeader.ImageBase);
+    IMAGE_DATA_DIRECTORY rd = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
+    for (uint8_t *b = img + rd.VirtualAddress; b < img + rd.VirtualAddress + rd.Size;) {
+        auto *blk = (IMAGE_BASE_RELOCATION *)b;
+        if (!blk->SizeOfBlock) break;
+        auto *e = (uint16_t *)(blk + 1);
+        for (size_t i = 0; i < (blk->SizeOfBlock - sizeof *blk) / 2; i++)
+            if (e[i] >> 12 == IMAGE_REL_BASED_DIR64) *(int64_t *)(img + blk->VirtualAddress + (e[i] & 0xfff)) += delta;
+        b += blk->SizeOfBlock;
+    }
+    VirtualFree(file, 0, MEM_RELEASE);
+    return img;
+}
+
+static void the_checks_pass_on_the_real_game() {
+    if (!g_exe) return skip("no --exe given");
+    size_t size = 0;
+    uint8_t *img = map_exe(g_exe, &size);
+    CHECK(img != nullptr);
+    if (!img) return;
+    CHECK(modkit::pe_timestamp(img) == game::EXPECT_TIMESTAMP);
+    CHECK(game::matches(img));
+    VirtualFree(img, 0, MEM_RELEASE);
+}
+
+// ---- The built DLL -----------------------------------------------------------------------------------------------
+
+// Load the DLL from a folder of its own holding the settings given (none if ini is null), in a child process of this
+// program, and read back its log. The child waits half a second for the DLL's start-up thread, then exits.
+// @return the child's exit status (0: it loaded the DLL and found DirectInput8Create), or -1 if it couldn't run;
+//         *exists says whether the DLL wrote a log file at all
+static int load_dll(const char *name, const char *ini, char *log, size_t size, bool *exists) {
+    wchar_t self[MAX_PATH], dir[MAX_PATH], path[MAX_PATH], cmd[3 * MAX_PATH];
+    log[0] = 0;
+    *exists = false;
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    GetTempPathW(MAX_PATH, path);
+    _snwprintf(dir, MAX_PATH, L"%lsgp_test_%hs_%lu", path, name, GetCurrentProcessId());
+    CreateDirectoryW(dir, nullptr);
+    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.dll", dir);
+    if (!CopyFileW(g_dll, path, FALSE)) return -1;
+    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.ini", dir);
+    DeleteFileW(path);
+    if (ini) {
+        HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        DWORD w;
+        WriteFile(f, ini, (DWORD)strlen(ini), &w, nullptr);
+        CloseHandle(f);
+    }
+    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.log", dir);
+    DeleteFileW(path);
+    _snwprintf(cmd, 3 * MAX_PATH, L"\"%ls\" --host \"%ls\"", self, dir);
+    STARTUPINFOW si = {};
+    si.cb = sizeof si;
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return -1;
+    DWORD status = (DWORD)-1;
+    if (WaitForSingleObject(pi.hProcess, 10000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &status);
+    CloseHandle(pi.hThread), CloseHandle(pi.hProcess);
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+        DWORD got = 0;
+        *exists = true;
+        ReadFile(f, log, (DWORD)size - 1, &got, nullptr);
+        log[got] = 0;
+        CloseHandle(f);
+    }
+    return (int)status;
+}
+
+static int host(const wchar_t *dir) {
+    wchar_t path[MAX_PATH];
+    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.dll", dir);
+    HMODULE m = LoadLibraryW(path);
+    if (!m) return 2;
+    if (!GetProcAddress(m, "DirectInput8Create")) return 3;
+    Sleep(500);
+    return 0;
+}
+
+static void the_dll_logs_its_settings_and_changes_nothing_in_another_program() {
+    char log[4096];
+    bool exists;
+    CHECK(load_dll("settings", "[main]\r\nwindows=extended\r\nlock=0\r\nlog=2\r\n", log, sizeof log, &exists) == 0);
+    CHECK(strstr(log, "Guard Parry 1.0-rc8 for DS2 SotFS: game timestamp ") != nullptr);
+    CHECK(strstr(log, "windows=extended lock=0 log=2\n") != nullptr);
+    CHECK(strstr(log, "not the supported game version (timestamp 6322ef1d); nothing changed\n") != nullptr);
+}
+
+static void the_dll_uses_its_defaults_without_a_settings_file() {
+    char log[4096];
+    bool exists;
+    CHECK(load_dll("defaults", nullptr, log, sizeof log, &exists) == 0);
+    CHECK(strstr(log, "windows=standard lock=1 log=1\n") != nullptr);
+    CHECK(strstr(log, "isn't standard or extended") == nullptr);
+}
+
+static void the_dll_warns_about_a_windows_value_it_doesnt_know() {
+    char log[4096];
+    bool exists;
+    CHECK(load_dll("badwindows", "[main]\r\nwindows=wide\r\n", log, sizeof log, &exists) == 0);
+    CHECK(strstr(log, "windows=standard lock=1 log=1\n") != nullptr);
+    CHECK(strstr(log, "windows=wide isn't standard or extended; using standard\n") != nullptr);
+}
+
+static void the_dll_writes_no_log_with_log_0() {
+    char log[4096];
+    bool exists;
+    CHECK(load_dll("nolog", "[main]\r\nlog=0\r\n", log, sizeof log, &exists) == 0);
+    CHECK(!exists);
+}
+
+static void the_dll_warns_about_an_empty_windows_value() {
+    char log[4096];
+    bool exists;
+    CHECK(load_dll("emptywindows", "[main]\r\nwindows=\r\n", log, sizeof log, &exists) == 0);
+    CHECK(strstr(log, "windows= isn't standard or extended; using standard\n") != nullptr);
+}
+
+// ---- Running -----------------------------------------------------------------------------------------------------
+
+struct Case {
+    const char *name;
+    void (*fn)();
+};
+#define CASE(f) {#f, f}
+
+static const Case CASES[] = {
+    CASE(raise_frames_follow_the_raise_family_in_standard),
+    CASE(raise_frames_are_7_for_every_raise_in_extended),
+    CASE(raise_frames_reject_an_animation_that_isnt_a_raise),
+    CASE(a_raise_with_guard_opens_the_window_and_starts_guard_recovery),
+    CASE(the_window_closes_on_the_update_nearest_its_length),
+    CASE(the_window_closes_up_to_half_a_frame_early_rather_than_a_frame_late),
+    CASE(a_late_update_closes_the_window_late),
+    CASE(a_tap_keeps_the_full_window_and_the_guard_up),
+    CASE(guard_recovery_hands_back_the_release_when_it_ends),
+    CASE(a_second_press_while_forced_is_hidden),
+    CASE(another_action_lets_go_of_the_lock_and_closes_the_window),
+    CASE(an_attack_after_letting_go_gets_the_release_so_the_guard_stays_down),
+    CASE(a_guard_break_closes_the_window_and_ends_guard_recovery),
+    CASE(a_stance_drop_with_guard_only_forced_is_taken_over),
+    CASE(another_action_from_any_mapping_since_the_last_update_counts),
+    CASE(letting_go_without_guard_recovery_keeps_the_window),
+    CASE(guard_recovery_off_never_changes_the_input),
+    CASE(a_raise_during_an_open_window_opens_no_second_one),
+    CASE(guard_recovery_restarts_only_300_ms_after_it_started),
+    CASE(the_games_one_frame_twitch_gets_no_window_and_no_lock),
+    CASE(a_rise_without_guard_that_stays_up_counts_from_the_rise),
+    CASE(a_raise_with_another_action_pressed_opens_and_closes_at_once_with_no_lock),
+    CASE(a_rise_in_an_attacks_frame_without_guard_gets_a_window_but_no_lock),
+    CASE(another_action_in_the_guard_press_frame_counts_as_part_of_it),
+    CASE(a_greatshield_gets_no_window_but_still_guard_recovery),
+    CASE(an_unknown_guard_animation_gets_no_window_but_still_guard_recovery),
+    CASE(a_counter_that_cant_be_read_opens_no_window),
+    CASE(a_window_whose_counter_cant_be_lowered_is_forgotten_not_retried),
+    CASE(extended_gives_a_medium_shield_7_frames),
+    CASE(a_new_character_forgets_the_window_and_the_lock),
+    CASE(a_new_character_forgets_a_pending_rise),
+    CASE(the_checks_pass_on_a_made_up_image_of_the_game),
+    CASE(the_checks_fail_if_another_mod_hooked_the_update_slot),
+    CASE(the_checks_fail_if_the_mapping_call_goes_elsewhere),
+    CASE(the_checks_fail_if_the_hooked_code_differs),
+    CASE(the_checks_pass_on_the_real_game),
+    CASE(the_dll_logs_its_settings_and_changes_nothing_in_another_program),
+    CASE(the_dll_uses_its_defaults_without_a_settings_file),
+    CASE(the_dll_warns_about_a_windows_value_it_doesnt_know),
+    CASE(the_dll_writes_no_log_with_log_0),
+    CASE(the_dll_warns_about_an_empty_windows_value),
+};
+
+int main() {
+    int argc;
+    wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (argc == 3 && !wcscmp(argv[1], L"--host")) return host(argv[2]);
+    static char names[64][96];
+    int named = 0;
+    for (int i = 1; i < argc; i++) {
+        if (!wcscmp(argv[i], L"--dll") && i + 1 < argc) g_dll = argv[++i];
+        else if (!wcscmp(argv[i], L"--exe") && i + 1 < argc) g_exe = argv[++i];
+        else if (named < 64) snprintf(names[named++], sizeof names[0], "%ls", argv[i]);
+    }
+    modkit::log::Options o;
+    o.level = 2;
+    o.max_lines = 0;
+    o.output = {capture, nullptr};
+    modkit::log::open(o);
+    int run = 0, cases_failed = 0;
+    for (const Case &c : CASES) {
+        bool want = !named;
+        for (int i = 0; i < named; i++) want |= !strcmp(names[i], c.name);
+        if (!want) continue;
+        if (!g_dll && !strncmp(c.name, "the_dll_", 8)) {
+            printf("skip  %s: no --dll given\n", c.name);
+            continue;
+        }
+        g_case = c.name, g_case_failed = false, g_skipped = false, g_log_n = 0, g_log[0] = 0;
+        c.fn();
+        run++;
+        if (g_case_failed) cases_failed++;
+        if (g_case_failed && g_log_n) printf("      what the rules logged:\n%s", g_log);
+        else if (!g_skipped) printf("ok    %s\n", c.name);
+    }
+    printf("%d cases, %d checks, %d failed\n", run, g_checks, cases_failed);
+    return cases_failed || !run ? 1 : 0;
+}
