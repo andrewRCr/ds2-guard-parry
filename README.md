@@ -2,7 +2,8 @@
 
 Goal: as in my Guard Parry for DS3, DSR and Elden Ring, the first frames of raising a guard parry.
 
-Status (2026-11-27): 1.0 built and tested; publishing held for the outlier weapons (`RELEASE.md`, Held).
+Status (2026-11-30): DLL-only release candidates tested in game, apart from a few raises; publishing held until
+those and the release rework are done (`RELEASE.md`, Held).
 
 ## The 2024 attempt (read 2026-11-26)
 
