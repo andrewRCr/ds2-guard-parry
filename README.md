@@ -48,11 +48,12 @@ shipped `DS2_GuardParry.ini`. 1.0 passed all 54 cases on 2026-12-01 (DLL sha256 
 
     python3 release.py <llvm-mingw 20261117 x86_64-w64-mingw32-clang++> <out dir>
 
-builds the DLL with the tests' flags, checks it by checksum against the build tested in game, and writes `Guard
-Parry.zip`: the mod folder `DS2_GuardParry/` (the DLL and `DS2_GuardParry.ini`), `DS2_GuardParry_README.txt` (from
-`README-release.txt`), `LICENSE.txt`, and `THIRD-PARTY-NOTICES.txt`, the notices of the MinGW-w64 runtime code the
-compiler links into the DLL. The archive is read back. Another compiler version gives another checksum, so it needs a
-test in game before the pin in `release.py` changes.
+builds the DLL with the tests' flags, checks it by checksum against the build tested in game, and writes
+`DS2_GuardParry_1.0.zip` (the version set in `release.py`): the mod folder `DS2_GuardParry/` (the DLL and
+`DS2_GuardParry.ini`), `DS2_GuardParry_README.txt` (from `README-release.txt`), `LICENSE.txt`, and
+`THIRD-PARTY.md`, whose notices, for the runtime code the compiler links into the DLL, it checks against the
+toolchain's own files. The archive is read back. Another compiler version gives another checksum, so it needs a test
+in game before the pin in `release.py` changes.
 
 ## History
 

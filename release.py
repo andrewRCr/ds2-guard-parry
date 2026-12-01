@@ -4,14 +4,15 @@
 #   release.py <x86_64-w64-mingw32-clang++> <out dir>
 #
 # the compiler is llvm-mingw 20261117 (UCRT). the DLL is built from src/ with the same flags as the tests
-# (tests/run.py) and checked by checksum against the build tested in game; the MinGW-w64 runtime notices, which the
-# DLL needs because it links parts of that runtime statically, come from the same toolchain and are checked too.
+# (tests/run.py) and checked by checksum against the build tested in game. the DLL links parts of the toolchain's
+# runtime statically, so THIRD-PARTY.md's notices are checked against the toolchain's own files.
 #
-# out: <out>/Guard Parry.zip, holding the mod folder DS2_GuardParry/ (DS2_GuardParry.dll, and DS2_GuardParry.ini from
-# the project), DS2_GuardParry_README.txt (README-release.txt), LICENSE.txt and THIRD-PARTY-NOTICES.txt. text files
-# get Windows line endings. the archive is read back. standard library only.
+# out: <out>/DS2_GuardParry_<version>.zip, holding the mod folder DS2_GuardParry/ (DS2_GuardParry.dll, and
+# DS2_GuardParry.ini from the project), DS2_GuardParry_README.txt (README-release.txt), LICENSE.txt and
+# THIRD-PARTY.md. text files get Windows line endings. the archive is read back. standard library only.
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,7 +27,6 @@ NAME = 'Guard Parry'
 VERSION = '1.0'
 FOLDER = 'DS2_GuardParry'
 DLL_SHA = '78165041acf56197'        # src/ at VERSION "1.0", llvm-mingw 20261117
-NOTICE_SHA = '1db8da07b436c688'     # x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt, same toolchain
 LOCAL_NOW = time.localtime()[:6]
 
 
@@ -52,13 +52,23 @@ def build_dll(cxx, work):
     return data
 
 
-def runtime_notice(cxx):
+def lines(text):
+    """the text's lines without spaces at their ends or blank lines at its end"""
+    out = [line.rstrip() for line in text.split('\n')]
+    while out and not out[-1]:
+        out.pop()
+    return out
+
+
+def check_notices(cxx, third_party):
+    """THIRD-PARTY.md's notices, its two text blocks, must be the toolchain's: MinGW-w64's and LLVM's legacy one"""
     toolchain = os.path.dirname(os.path.dirname(os.path.abspath(cxx)))
-    path = os.path.join(toolchain, 'x86_64-w64-mingw32', 'share', 'mingw32', 'COPYING.MinGW-w64-runtime.txt')
-    text = read(path)
-    assert sha(text.encode('utf-8')).startswith(NOTICE_SHA), f'{path} differs from the one checked'
-    return ('DS2_GuardParry.dll is built with llvm-mingw, which links parts of the MinGW-w64 runtime into it. The\n'
-            'runtime\'s notices, as it ships them:\n\n' + text)
+    mingw = read(os.path.join(toolchain, 'x86_64-w64-mingw32', 'share', 'mingw32', 'COPYING.MinGW-w64-runtime.txt'))
+    llvm_license = read(os.path.join(toolchain, 'LICENSE.TXT'))
+    legacy = llvm_license[llvm_license.index('University of Illinois/NCSA', llvm_license.index('Legacy LLVM License')):]
+    blocks = re.findall(r'^```text\n(.*?)^```$', third_party, re.S | re.M)
+    assert [lines(b) for b in blocks] == [lines(mingw), lines(legacy)], \
+        "THIRD-PARTY.md's notices differ from the toolchain's: another toolchain?"
 
 
 # without explicit modes zipfile stores 0o600 with no directory bit, and unzip on Linux then makes folders that
@@ -80,14 +90,16 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         dll = build_dll(cxx, work)
     readme = read(os.path.join(HERE, 'README-release.txt')).format(name=NAME, version=VERSION, folder=FOLDER)
+    third_party = read(os.path.join(HERE, 'THIRD-PARTY.md'))
+    check_notices(cxx, third_party)
     files = [
         (f'{FOLDER}/{FOLDER}.dll', dll),
         (f'{FOLDER}/{FOLDER}.ini', crlf(read(os.path.join(HERE, f'{FOLDER}.ini')))),
         (f'{FOLDER}_README.txt', crlf(readme)),
         ('LICENSE.txt', crlf(read(os.path.join(HERE, 'LICENSE')))),
-        ('THIRD-PARTY-NOTICES.txt', crlf(runtime_notice(cxx))),
+        ('THIRD-PARTY.md', crlf(third_party)),
     ]
-    dst = os.path.join(outdir, f'{NAME}.zip')
+    dst = os.path.join(outdir, f'{FOLDER}_{VERSION}.zip')
     with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         z.writestr(entry(f'{FOLDER}/', DIR_MODE), b'')
         for path, data in files:
