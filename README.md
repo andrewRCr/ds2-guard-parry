@@ -2,8 +2,9 @@
 
 Goal: as in my Guard Parry for DS3, DSR and Elden Ring, the first frames of raising a guard parry.
 
-Status (2026-11-30): DLL-only release candidates tested in game, apart from a few raises; publishing held until
-those and the release rework are done (`RELEASE.md`, Held).
+Status (2026-11-30): DLL-only release candidates tested in game with every kind of raise; 1.0-rc9, which gives guard
+recovery to shields raised with the right hand, still needs its check in game. Publishing held until then and the
+release rework (`RELEASE.md`, Held).
 
 ## The 2024 attempt (read 2026-11-26)
 
@@ -77,3 +78,13 @@ some of the time, because the game's handler opens the window late and sizes it 
 13-17 built and measured its window (the counter up 199-201 ms for 6 frames). Tests 18-21 built guard recovery: an
 XInput lock first, then the mapped guard action, working on keyboard and controller (tested in game 2026-11-27).
 Release candidate 1, Standard (2026-11-27): all worked as expected.
+
+## Tested in game, 2026-11-30
+
+1.0-rc8, with a save holding the raises not tried before. Raises with the guard action behaved as in earlier
+candidates: 4-frame windows closed at 127-136 ms and 6-frame ones at 199-200 ms, guard recovery ran its 533 ms, an
+attack out of a raise ended it and the guard stayed down, and the game's own one-frame guard rise got nothing. Two
+claws and the pyromancy flame guarded and parried with the sword raise (29330010, 6 frames), as the caestus and whip
+did. A medium shield in the right hand raised with the right-hand shield raise (45340010, 4 frames). Those raises, and
+those of a shield held in both hands, came with the right hand's action instead of the guard action: each got its
+window, but no guard recovery. 1.0-rc9 adds it.
