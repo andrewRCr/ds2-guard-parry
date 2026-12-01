@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-# release.py: build the Guard Parry release for Dark Souls II: Scholar of the First Sin.
+# release.py: build the Guard Parry release for Dark Souls II: Scholar of the First Sin
 #
 #   release.py <x86_64-w64-mingw32-clang++> <out dir>
 #
-# The compiler is llvm-mingw 20261117 (UCRT). The DLL is built from src/ with the same flags as the tests
+# the compiler is llvm-mingw 20261117 (UCRT). the DLL is built from src/ with the same flags as the tests
 # (tests/run.py) and checked by checksum against the build tested in game; the MinGW-w64 runtime notices, which the
 # DLL needs because it links parts of that runtime statically, come from the same toolchain and are checked too.
 #
-# Out: <out>/Guard Parry.zip, holding the mod folder DS2_GuardParry/ (DS2_GuardParry.dll, and DS2_GuardParry.ini from
-# the project), DS2_GuardParry_README.txt (README-release.txt), LICENSE.txt and THIRD-PARTY-NOTICES.txt. Text files
-# get Windows line endings. The archive is read back. Standard library only.
+# out: <out>/Guard Parry.zip, holding the mod folder DS2_GuardParry/ (DS2_GuardParry.dll, and DS2_GuardParry.ini from
+# the project), DS2_GuardParry_README.txt (README-release.txt), LICENSE.txt and THIRD-PARTY-NOTICES.txt. text files
+# get Windows line endings. the archive is read back. standard library only.
 import hashlib
 import os
 import subprocess
@@ -61,8 +61,8 @@ def runtime_notice(cxx):
             'runtime\'s notices, as it ships them:\n\n' + text)
 
 
-# Without explicit modes zipfile stores 0o600 with no directory bit, and unzip on Linux then makes folders that
-# can't be opened (seen 2026-11-27).
+# without explicit modes zipfile stores 0o600 with no directory bit, and unzip on Linux then makes folders that
+# can't be opened
 DIR_MODE, FILE_MODE = 0o40755, 0o100644
 
 

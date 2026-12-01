@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: MIT
 
-// guardparry.cpp: Guard Parry for Dark Souls II: Scholar of the First Sin: the DLL's start-up and its two hooks.
+// guardparry.cpp: Guard Parry for Dark Souls II: Scholar of the First Sin: the DLL's start-up and its two hooks
 //
-// Two things, for the player's own character only, and only on the game build in game.hpp (on any other, nothing is
-// changed). No game files are replaced.
+// two things, for the player's own character only, and only on the game build in game.hpp (on any other, nothing is
+// changed). no game files are replaced.
 //
-// 1. The parry window. On the frame the player's guard stance goes up (set in PlayerActionCtrl's update), the game has
+// 1. the parry window. on the frame the player's guard stance goes up (set in PlayerActionCtrl's update), the game has
 //    already chosen the guard animation: its ID is the character's guard ID, which the game also splits into the
-//    guard-animation inputs GuardID_Category and GuardID_Number. Tested in game 2026-11-28: on 65 of 65 raises
-//    (shields of all three sizes, 14 weapon classes) it named the raise animation that played. The window is the
-//    game's own parry counter, raised on that frame for the raise animation's frames and lowered once they have
-//    passed in real time (rules.hpp).
+//    guard-animation inputs GuardID_Category and GuardID_Number, and it names the raise animation that plays. the
+//    window is the game's own parry counter, raised on that frame for the raise animation's frames and lowered once
+//    they have passed in real time (rules.hpp).
 //
-// 2. Guard recovery (lock=1): for 533 ms after the player raises their guard, the action that raised it reads as held
+// 2. guard recovery (lock=1): for 533 ms after the player raises their guard, the action that raised it reads as held
 //    (the game's guard action, or the right hand's action for a shield in the right hand or held in both hands), so
-//    letting go of block early doesn't lower the guard until then. It is forced in the player's mapped actions,
-//    after the key config (controller and keyboard alike, any binding), the moment the pad manipulator maps the
-//    frame's input, so all the game's input handling that frame sees it.
+//    letting go of block early doesn't lower the guard until then. it is forced in the player's mapped actions, after
+//    the key config (controller and keyboard alike, any binding), the moment the pad manipulator maps the frame's
+//    input, so all the game's input handling that frame sees it.
 //
-// Loaded by Mod Engine through its chainDInput8DLLPath setting, so it is also a dinput8 proxy: DirectInput8Create
-// forwards to the system dinput8.dll. It ships as DS2_GuardParry.dll; its settings and log (DS2_GuardParry.ini,
-// DS2_GuardParry.log) sit beside it under those names whatever the DLL itself is called. Game memory is read through
-// modkit::read, so a bad pointer fails the read instead of the game.
+// Mod Engine loads it through its chainDInput8DLLPath setting, so it is also a dinput8 proxy: DirectInput8Create
+// forwards to the system dinput8.dll. its settings and log are DS2_GuardParry.ini and DS2_GuardParry.log beside it,
+// whatever the DLL itself is called. game memory is read through modkit::read, so a bad pointer fails the read instead
+// of the game.
+
 #define WIN32_LEAN_AND_MEAN
 #include "game.hpp"
 #include "modkit/check.hpp"
@@ -51,8 +51,8 @@ gp::Settings g_settings;
 PlayerUpdate o_player_update;
 MapInput o_map;
 
-// The local player (game thread): the character, its rules state, and the state object whose parry counter the open
-// window raised.
+// the local player (game thread): the character, its rules state, and the state object whose parry counter the open
+// window raised
 uint64_t g_local_chr;
 gp::Player g_player;
 uint64_t g_win_chr, g_win_b8;
@@ -64,7 +64,7 @@ uint64_t now_us() {
            (uint64_t)(c.QuadPart % g_qpf.QuadPart) * 1000000ull / (uint64_t)g_qpf.QuadPart;
 }
 
-// A failed read gives 0, which every caller treats as "not there".
+// a failed read gives 0, which every caller treats as "not there"
 uint64_t rq(uint64_t a) {
     uint64_t v;
     modkit::read((const void *)a, &v);
@@ -77,7 +77,7 @@ uint32_t rdw(uint64_t a) {
 }
 void write32(uint64_t a, uint32_t v) { *(volatile uint32_t *)a = v; }
 
-// The parry counter of this update's character, for the rules.
+// the parry counter of this update's character, for the rules
 struct Counter {
     uint64_t chr, b8;  // this update's character and its state object
 
@@ -89,8 +89,7 @@ struct Counter {
         return true;
     }
 
-    // Only on the state object the window raised, still in place: after a load the old character is gone, and
-    // writing there would hit freed memory.
+    // only on the state object the window raised, still in place: after a load the old one is freed memory
     void lower(uint32_t &before, uint32_t &after) {
         if (rq(g_win_chr + game::CHR_STATE) == g_win_b8 &&
             modkit::read((const void *)(g_win_b8 + game::STATE_PARRY), &before) && before) {
@@ -100,14 +99,14 @@ struct Counter {
     }
 };
 
-// PlayerActionCtrl::Update, for every character each frame.
+// PlayerActionCtrl::Update, for every character each frame
 void h_player_update(void *self, float *dt) {
     uint64_t chr = rq((uint64_t)self + game::CTRL_CHR);
     uint64_t b8 = rq(chr + game::CHR_STATE);
     uint32_t stance0 = rdw(b8 + game::STATE_STANCE);
     o_player_update(self, dt);
     if (!chr) return;
-    // The locally controlled character is the one whose input comes from the pad manipulator.
+    // the locally controlled character is the one whose input comes from the pad manipulator
     if (rq(rq(rq(chr + game::CHR_CTRL) + game::CTRL_MANIP)) != g_base + game::RVA_PAD_MANIP_VT) return;
     if (chr != g_local_chr) {
         g_local_chr = chr;
@@ -120,7 +119,7 @@ void h_player_update(void *self, float *dt) {
     gp::update(g_player, f, g_settings, c);
 }
 
-// The pad manipulator's one call to the mapping function: the local player's input, as the game will read it.
+// the pad manipulator's one call to the mapping function: the local player's input, as the game will read it
 void h_map(void *mapped, void *device, void *config) {
     o_map(mapped, device, config);
     uint64_t mp = (uint64_t)mapped;
@@ -138,11 +137,10 @@ void h_map(void *mapped, void *device, void *config) {
     if (out.pressed != in.pressed) write32(mp + game::MAPPED_PRESSED, out.pressed);
 }
 
-// Start-up, on a thread of its own so nothing runs under the loader lock: the settings, the log, the checks, then the
-// hooks.
+// start-up, on a thread of its own so nothing runs under the loader lock
 DWORD WINAPI worker(LPVOID) {
-    // The settings and log sit beside the DLL. If its folder can't be found (a path of 1,024 characters or more), the
-    // defaults apply and there is no log, rather than reading or writing somewhere else.
+    // if the DLL's folder can't be found (a path of 1,024 characters or more), the defaults apply and there is no log,
+    // rather than reading or writing somewhere else
     wchar_t dir[1024], path[1100], win[32] = L"";
     bool found = modkit::ini::module_dir(g_self, dir, 1024);
     _snwprintf(path, 1100, L"%lsDS2_GuardParry.ini", dir);
@@ -164,8 +162,8 @@ DWORD WINAPI worker(LPVOID) {
     uint8_t *base = (uint8_t *)GetModuleHandleW(nullptr);
     g_base = (uint64_t)base;
     uint32_t ts = modkit::pe_timestamp(base);
-    modkit::log::line(1, "Guard Parry %s for DS2 SotFS: game timestamp %08x, parry_window=%s lock=%d log=%d", VERSION, ts,
-                      g_settings.extended ? "extended" : "standard", g_settings.lock, level);
+    modkit::log::line(1, "Guard Parry %s for DS2 SotFS: game timestamp %08x, parry_window=%s lock=%d log=%d", VERSION,
+                      ts, g_settings.extended ? "extended" : "standard", g_settings.lock, level);
     if (window < 0 && win[0] != 1)
         modkit::log::line(1, "parry_window=%ls isn't standard or extended; using standard", win);
     if (ts != game::EXPECT_TIMESTAMP) {
@@ -177,14 +175,14 @@ DWORD WINAPI worker(LPVOID) {
         modkit::log::line(1, "game code differs from the supported version; nothing changed");
         return 0;
     }
-    // The input first: the windows and the lock read it.
+    // the input first: the windows and the lock read it
     o_map = (MapInput)(void *)(base + game::RVA_MAP);
     if (!modkit::redirect_call(base + game::RVA_MAP_CALL, (const void *)h_map)) {
         o_map = nullptr;
         modkit::log::line(1, "couldn't hook the input mapping; nothing changed");
         return 0;
     }
-    // The slot is swapped only if it still holds the game's own function, so another mod's hook stays in place.
+    // swapped only if it still holds the game's own function, so another mod's hook stays in place
     uint64_t *slot = (uint64_t *)(base + game::RVA_PLAYER_ACT_VT) + game::SLOT_PLAYER_UPDATE;
     o_player_update = (PlayerUpdate)(void *)(base + game::RVA_PLAYER_UPDATE);
     bool ok = modkit::swap_slot(slot, (const void *)h_player_update, (const void *)o_player_update);
@@ -204,7 +202,7 @@ extern "C" __declspec(dllexport) HRESULT WINAPI DirectInput8Create(HINSTANCE ins
         _snwprintf(p, MAX_PATH, L"%ls\\dinput8.dll", sys);
         HMODULE m = LoadLibraryW(p);
         DWORD ng = m ? GetModuleFileNameW(m, got, MAX_PATH) : 0;
-        // Only the system's own dinput8: Mod Engine's dinput8.dll would call straight back into this function.
+        // only the system's own dinput8: Mod Engine's dinput8.dll would call straight back into this function
         if (m && ng > ns && _wcsnicmp(got, sys, ns) == 0 && m != g_self)
             real = (DI8Create)(void *)GetProcAddress(m, "DirectInput8Create");
         if (!real) modkit::log::line(1, "system dinput8.dll not found");

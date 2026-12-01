@@ -89,6 +89,13 @@ some of the time, because the game's handler opens the window late and sizes it 
 XInput lock first, then the mapped guard action, working on keyboard and controller (tested in game 2026-11-27).
 Release candidate 1, Standard (2026-11-27): all worked as expected.
 
+## Tested in game, 2026-11-28
+
+The first DLL-only build: on 65 of 65 raises, with shields of all three sizes and 14 weapon classes, the character's
+guard ID at the raise named the raise animation that played. The caestus and whip raised with the sword raise
+(29330010), not the family 20 raise that WeaponTypeParam gives fists, claws and whips; no weapon has been seen playing
+a family 20 raise.
+
 ## Tested in game, 2026-11-30
 
 1.0-rc8, with a save holding the raises not tried before. Raises with the guard action behaved as in earlier

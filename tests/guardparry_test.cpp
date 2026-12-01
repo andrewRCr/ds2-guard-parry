@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 
-// guardparry_test.cpp: Guard Parry's tests, one function per case.
+// guardparry_test.cpp: Guard Parry's tests, one function per case
 //
 //   guardparry_test.exe --dll <DS2_GuardParry.dll> [--exe <DarkSoulsII.exe>] [case ...]
 //
-// The rules (rules.hpp) are called with made-up frames and a stand-in parry counter, at 60 fps. The build checks
+// the rules (rules.hpp) are called with made-up frames and a stand-in parry counter, at 60 fps. the build checks
 // (game.hpp) run against a made-up image of the game's memory, and against the real game's exe when --exe gives it,
-// mapped here as Windows would map it. The built DLL is loaded the way the game loads it, by a child process of this
+// mapped here as Windows would map it. the built DLL is loaded the way the game loads it, by a child process of this
 // program, each time from a folder of its own with the settings the case writes; on this program, which isn't the
-// game, it must log its settings and change nothing. Runs every case, or only the ones named; exit status 0 if all
+// game, it must log its settings and change nothing. runs every case, or only the ones named; exit status 0 if all
 // pass.
+
 #include "../src/game.hpp"
 #include "../src/rules.hpp"
 
@@ -42,11 +43,11 @@ static void skip(const char *why) {
 using game::ACT_GUARD;
 using game::ACT_RIGHT;
 constexpr uint32_t ACT_ATTACK = 0x80;     // another mapped action
-constexpr uint32_t MEDIUM = 45320010;     // a medium shield's raise: 4 frames in Standard
+constexpr uint32_t MEDIUM = 45320010;     // a medium shield's raise: 4 frames in standard
 constexpr uint32_t GREATSHIELD = 46320010;
 constexpr uint64_t FRAME = 16667;         // one 60 fps update, in microseconds
 
-// Every log line the rules write, for the cases that check what they said.
+// every log line the rules write, for the cases that check what they said
 static char g_log[8192];
 static size_t g_log_n;
 static void capture(void *, const char *text, size_t n) {
@@ -54,7 +55,7 @@ static void capture(void *, const char *text, size_t n) {
 }
 static bool logged(const char *s) { return strstr(g_log, s) != nullptr; }
 
-// The game's parry counter, as the rules see it.
+// the game's parry counter, as the rules see it
 struct FakeCounter {
     uint32_t value = 0;
     bool readable = true;   // raise can read the counter
@@ -70,7 +71,7 @@ struct FakeCounter {
     }
 };
 
-// The local player, a frame at a time: each frame maps the input, then updates.
+// the local player, a frame at a time: each frame maps the input, then updates
 struct Sim {
     gp::Player p = {};
     gp::Settings s;
@@ -86,7 +87,7 @@ struct Sim {
         gp::update(p, f, s, c);
         stance = stance1;
     }
-    // A frame on which the player raises their guard with the button (pressed and held).
+    // a frame on which the player raises their guard with the button (pressed and held)
     void press_and_raise(uint32_t guard_id = MEDIUM) {
         map(ACT_GUARD, ACT_GUARD, 0);
         update(2, guard_id);
@@ -362,8 +363,8 @@ static void extended_gives_a_medium_shield_7_frames() {
     CHECK(t.p.win_len == 233333);
 }
 
-// A shield in the right hand, or held in both hands, guards with the right hand's action (in game 2026-11-30).
-// A frame on which the player raises such a guard: the stance rises with the right hand's action pressed and held.
+// a shield in the right hand, or held in both hands, guards with the right hand's action.
+// a frame on which the player raises such a guard: the stance rises with the right hand's action pressed and held.
 static void right_hand_rise(Sim &t) { t.map(ACT_RIGHT, ACT_RIGHT, 0), t.update(2, 45340010); }
 
 static void a_right_hand_raise_counts_from_the_rise_and_recovery_holds_the_right_hands_action() {
@@ -527,7 +528,7 @@ static void a_new_character_forgets_a_pending_rise() {
 
 // ---- The build checks --------------------------------------------------------------------------------------------
 
-// A made-up image of the game's memory: the PE header's timestamp, and the code and vtable slot Guard Parry checks.
+// a made-up image of the game's memory: the PE header's timestamp, and the code and vtable slot Guard Parry checks
 struct Image {
     uint8_t *base;
     size_t size = game::RVA_PLAYER_ACT_VT + 0x1000;
@@ -575,8 +576,8 @@ static void the_checks_fail_if_the_hooked_code_differs() {
     CHECK(!game::matches(b.base));
 }
 
-// The exe mapped as Windows maps it, at an address of its own: its headers and sections at their RVAs, and its base
-// relocations applied, so a pointer in its data (the vtable slot) holds the address it would at run time.
+// the exe mapped as Windows maps it, at an address of its own: its headers and sections at their RVAs, and its base
+// relocations applied, so a pointer in its data (the vtable slot) holds the address it would at run time
 static uint8_t *map_exe(const wchar_t *path, size_t *size) {
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return nullptr;
@@ -620,8 +621,8 @@ static void the_checks_pass_on_the_real_game() {
 
 // ---- The built DLL -----------------------------------------------------------------------------------------------
 
-// Load the DLL from a folder of its own holding the settings given (none if ini is null), in a child process of this
-// program, and read back its log. The child waits half a second for the DLL's start-up thread, then exits.
+// load the DLL from a folder of its own holding the settings given (none if ini is null), in a child process of this
+// program, and read back its log. the child waits half a second for the DLL's start-up thread, then exits.
 // @return the child's exit status (0: it loaded the DLL and found DirectInput8Create), or -1 if it couldn't run;
 //         *exists says whether the DLL wrote a log file at all
 static int load_dll(const char *name, const char *ini, char *log, size_t size, bool *exists) {
@@ -676,13 +677,14 @@ static int host(const wchar_t *dir) {
 static void the_dll_logs_its_settings_and_changes_nothing_in_another_program() {
     char log[4096];
     bool exists;
-    CHECK(load_dll("settings", "[main]\r\nparry_window=extended\r\nlock=0\r\nlog=2\r\n", log, sizeof log, &exists) == 0);
+    const char *ini = "[main]\r\nparry_window=extended\r\nlock=0\r\nlog=2\r\n";
+    CHECK(load_dll("settings", ini, log, sizeof log, &exists) == 0);
     CHECK(strstr(log, "Guard Parry 1.0 for DS2 SotFS: game timestamp ") != nullptr);
     CHECK(strstr(log, "parry_window=extended lock=0 log=2\n") != nullptr);
     CHECK(strstr(log, "not the supported game version (timestamp 6322ef1d); nothing changed\n") != nullptr);
 }
 
-// The settings file the release ships (DS2_GuardParry.ini in the project), read by the DLL as written.
+// the settings file the release ships (DS2_GuardParry.ini in the project), read by the DLL as written
 static void the_shipped_settings_file_reads_as_the_defaults() {
     if (!g_ini) return skip("no --ini given");
     static char ini[4096];

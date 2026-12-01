@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# run.py: build Guard Parry's DLL and its tests, and run them.
+# run.py: build Guard Parry's DLL and its tests, and run them
 #
 #   run.py <x86_64-w64-mingw32-clang++> [--wine <wine>] [--exe <DarkSoulsII.exe>] [case ...]
 #
-# Builds DS2_GuardParry.dll into build/ (which Git ignores) as a release is built, and prints its size and sha256;
+# builds DS2_GuardParry.dll into build/ (which Git ignores) as a release is built, and prints its size and sha256;
 # compiles each header of the mod on its own; builds guardparry_test.exe and runs it, under Wine when not on Windows
 # (wine from PATH, or --wine; WINEPREFIX as set in the environment). --exe gives the game's own DarkSoulsII.exe, for
-# the case that checks the real game's code; without it that case is skipped. The settings file the release ships,
-# DS2_GuardParry.ini in the project, is loaded with the DLL as one case. Exit status 0 if everything passes.
+# the case that checks the real game's code; without it that case is skipped. the settings file the release ships,
+# DS2_GuardParry.ini in the project, is loaded with the DLL as one case. exit status 0 if everything passes.
 import hashlib
 import os
 import subprocess
@@ -22,7 +22,7 @@ DLL_FLAGS = ['-shared', '-static', '-s', '-Wl,--no-insert-timestamp']
 
 
 def windows_path(path):
-    """The path as a Windows program sees it: as it is on Windows, else on Wine's Z: drive."""
+    """the path as a Windows program sees it: as it is on Windows, else on Wine's Z: drive"""
     path = os.path.abspath(path)
     return path if os.name == 'nt' else 'Z:' + path.replace('/', '\\')
 
