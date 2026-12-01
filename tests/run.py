@@ -6,7 +6,8 @@
 # Builds DS2_GuardParry.dll into build/ (which Git ignores) as a release is built, and prints its size and sha256;
 # compiles each header of the mod on its own; builds guardparry_test.exe and runs it, under Wine when not on Windows
 # (wine from PATH, or --wine; WINEPREFIX as set in the environment). --exe gives the game's own DarkSoulsII.exe, for
-# the case that checks the real game's code; without it that case is skipped. Exit status 0 if everything passes.
+# the case that checks the real game's code; without it that case is skipped. The settings file the release ships,
+# DS2_GuardParry.ini in the project, is loaded with the DLL as one case. Exit status 0 if everything passes.
 import hashlib
 import os
 import subprocess
@@ -58,7 +59,7 @@ def main():
     exe = os.path.join(out, 'guardparry_test.exe')
     subprocess.run([cxx, *FLAGS, '-static', '-o', exe, os.path.join(HERE, 'guardparry_test.cpp'), '-lshell32'],
                    check=True)
-    targs = ['--dll', windows_path(dll)]
+    targs = ['--dll', windows_path(dll), '--ini', windows_path(os.path.join(PROJECT, 'DS2_GuardParry.ini'))]
     if opts['--exe']:
         targs += ['--exe', windows_path(opts['--exe'])]
     cmd = [exe, *targs, *args] if os.name == 'nt' else [opts['--wine'], exe, *targs, *args]

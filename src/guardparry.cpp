@@ -36,7 +36,7 @@
 #include <stdint.h>
 #include <wchar.h>
 
-#define VERSION "1.0-rc9"
+#define VERSION "1.0"
 
 namespace {
 
@@ -146,12 +146,12 @@ DWORD WINAPI worker(LPVOID) {
     wchar_t dir[1024], path[1100], win[32] = L"";
     bool found = modkit::ini::module_dir(g_self, dir, 1024);
     _snwprintf(path, 1100, L"%lsDS2_GuardParry.ini", dir);
-    int windows = 0, level = 1;  // level 1: start-up and problems; 2: also every window and lock
+    int window = 0, level = 1;  // level 1: start-up and problems; 2: also every window and lock
     if (found) {
         static const wchar_t *const WINDOWS[] = {L"standard", L"extended"};
-        windows = modkit::ini::get_choice(path, L"main", L"windows", WINDOWS, 2, -1);
-        GetPrivateProfileStringW(L"main", L"windows", L"\x01", win, 32, path);  // \x01: no windows= line at all
-        g_settings.extended = windows == 1;
+        window = modkit::ini::get_choice(path, L"main", L"parry_window", WINDOWS, 2, -1);
+        GetPrivateProfileStringW(L"main", L"parry_window", L"\x01", win, 32, path);  // \x01: no parry_window= line
+        g_settings.extended = window == 1;
         g_settings.lock = modkit::ini::get_int(path, L"main", L"lock", 1) != 0;
         level = modkit::ini::get_int(path, L"main", L"log", 1);
     }
@@ -164,10 +164,10 @@ DWORD WINAPI worker(LPVOID) {
     uint8_t *base = (uint8_t *)GetModuleHandleW(nullptr);
     g_base = (uint64_t)base;
     uint32_t ts = modkit::pe_timestamp(base);
-    modkit::log::line(1, "Guard Parry %s for DS2 SotFS: game timestamp %08x, windows=%s lock=%d log=%d", VERSION, ts,
+    modkit::log::line(1, "Guard Parry %s for DS2 SotFS: game timestamp %08x, parry_window=%s lock=%d log=%d", VERSION, ts,
                       g_settings.extended ? "extended" : "standard", g_settings.lock, level);
-    if (windows < 0 && win[0] != 1)
-        modkit::log::line(1, "windows=%ls isn't standard or extended; using standard", win);
+    if (window < 0 && win[0] != 1)
+        modkit::log::line(1, "parry_window=%ls isn't standard or extended; using standard", win);
     if (ts != game::EXPECT_TIMESTAMP) {
         modkit::log::line(1, "not the supported game version (timestamp %08x); nothing changed",
                           game::EXPECT_TIMESTAMP);

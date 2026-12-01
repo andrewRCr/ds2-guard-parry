@@ -22,7 +22,7 @@
 static int g_checks;
 static const char *g_case;
 static bool g_case_failed, g_skipped;
-static const wchar_t *g_dll, *g_exe;
+static const wchar_t *g_dll, *g_exe, *g_ini;
 
 static void check(bool ok, const char *what, int line) {
     g_checks++;
@@ -676,26 +676,42 @@ static int host(const wchar_t *dir) {
 static void the_dll_logs_its_settings_and_changes_nothing_in_another_program() {
     char log[4096];
     bool exists;
-    CHECK(load_dll("settings", "[main]\r\nwindows=extended\r\nlock=0\r\nlog=2\r\n", log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "Guard Parry 1.0-rc9 for DS2 SotFS: game timestamp ") != nullptr);
-    CHECK(strstr(log, "windows=extended lock=0 log=2\n") != nullptr);
+    CHECK(load_dll("settings", "[main]\r\nparry_window=extended\r\nlock=0\r\nlog=2\r\n", log, sizeof log, &exists) == 0);
+    CHECK(strstr(log, "Guard Parry 1.0 for DS2 SotFS: game timestamp ") != nullptr);
+    CHECK(strstr(log, "parry_window=extended lock=0 log=2\n") != nullptr);
     CHECK(strstr(log, "not the supported game version (timestamp 6322ef1d); nothing changed\n") != nullptr);
+}
+
+// The settings file the release ships (DS2_GuardParry.ini in the project), read by the DLL as written.
+static void the_shipped_settings_file_reads_as_the_defaults() {
+    if (!g_ini) return skip("no --ini given");
+    static char ini[4096];
+    HANDLE f = CreateFileW(g_ini, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    DWORD got = 0;
+    CHECK(f != INVALID_HANDLE_VALUE && ReadFile(f, ini, sizeof ini - 1, &got, nullptr) && got > 0);
+    if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+    ini[got] = 0;
+    char log[4096];
+    bool exists;
+    CHECK(load_dll("shipped", ini, log, sizeof log, &exists) == 0 && exists);
+    CHECK(strstr(log, "parry_window=standard lock=1 log=1\n") != nullptr);
+    CHECK(strstr(log, "isn't standard or extended") == nullptr);
 }
 
 static void the_dll_uses_its_defaults_without_a_settings_file() {
     char log[4096];
     bool exists;
     CHECK(load_dll("defaults", nullptr, log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "windows=standard lock=1 log=1\n") != nullptr);
+    CHECK(strstr(log, "parry_window=standard lock=1 log=1\n") != nullptr);
     CHECK(strstr(log, "isn't standard or extended") == nullptr);
 }
 
-static void the_dll_warns_about_a_windows_value_it_doesnt_know() {
+static void the_dll_warns_about_a_parry_window_value_it_doesnt_know() {
     char log[4096];
     bool exists;
-    CHECK(load_dll("badwindows", "[main]\r\nwindows=wide\r\n", log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "windows=standard lock=1 log=1\n") != nullptr);
-    CHECK(strstr(log, "windows=wide isn't standard or extended; using standard\n") != nullptr);
+    CHECK(load_dll("badwindows", "[main]\r\nparry_window=wide\r\n", log, sizeof log, &exists) == 0);
+    CHECK(strstr(log, "parry_window=standard lock=1 log=1\n") != nullptr);
+    CHECK(strstr(log, "parry_window=wide isn't standard or extended; using standard\n") != nullptr);
 }
 
 static void the_dll_writes_no_log_with_log_0() {
@@ -705,11 +721,11 @@ static void the_dll_writes_no_log_with_log_0() {
     CHECK(!exists);
 }
 
-static void the_dll_warns_about_an_empty_windows_value() {
+static void the_dll_warns_about_an_empty_parry_window_value() {
     char log[4096];
     bool exists;
-    CHECK(load_dll("emptywindows", "[main]\r\nwindows=\r\n", log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "windows= isn't standard or extended; using standard\n") != nullptr);
+    CHECK(load_dll("emptywindows", "[main]\r\nparry_window=\r\n", log, sizeof log, &exists) == 0);
+    CHECK(strstr(log, "parry_window= isn't standard or extended; using standard\n") != nullptr);
 }
 
 // ---- Running -----------------------------------------------------------------------------------------------------
@@ -770,10 +786,11 @@ static const Case CASES[] = {
     CASE(the_checks_fail_if_the_hooked_code_differs),
     CASE(the_checks_pass_on_the_real_game),
     CASE(the_dll_logs_its_settings_and_changes_nothing_in_another_program),
+    CASE(the_shipped_settings_file_reads_as_the_defaults),
     CASE(the_dll_uses_its_defaults_without_a_settings_file),
-    CASE(the_dll_warns_about_a_windows_value_it_doesnt_know),
+    CASE(the_dll_warns_about_a_parry_window_value_it_doesnt_know),
     CASE(the_dll_writes_no_log_with_log_0),
-    CASE(the_dll_warns_about_an_empty_windows_value),
+    CASE(the_dll_warns_about_an_empty_parry_window_value),
 };
 
 int main() {
@@ -785,6 +802,7 @@ int main() {
     for (int i = 1; i < argc; i++) {
         if (!wcscmp(argv[i], L"--dll") && i + 1 < argc) g_dll = argv[++i];
         else if (!wcscmp(argv[i], L"--exe") && i + 1 < argc) g_exe = argv[++i];
+        else if (!wcscmp(argv[i], L"--ini") && i + 1 < argc) g_ini = argv[++i];
         else if (named < 64) snprintf(names[named++], sizeof names[0], "%ls", argv[i]);
     }
     modkit::log::Options o;

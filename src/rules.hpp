@@ -20,11 +20,11 @@ namespace gp {
 constexpr uint64_t LOCK_US = 533000;      ///< guard recovery: 16 frames at 30 fps, as in Elden Ring
 constexpr uint64_t RELOCK_US = 300000;    ///< a raise this soon after a lock started doesn't start it again
 constexpr uint64_t HALF_FRAME_US = 8000;  ///< about half a 60 fps frame: a window closes on the update nearest its end
-constexpr int EXTENDED_FRAMES = 7;        ///< windows=extended: every raise
+constexpr int EXTENDED_FRAMES = 7;        ///< parry_window=extended: every raise
 
 /// The settings the rules use (DS2_GuardParry.ini).
 struct Settings {
-    bool extended = false;  ///< windows=extended: 7 frames for every raise, else by the raise's family
+    bool extended = false;  ///< parry_window=extended: 7 frames for every raise, else by the raise's family
     bool lock = true;       ///< lock=1: guard recovery on
 };
 
