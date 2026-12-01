@@ -39,8 +39,12 @@ constexpr uint32_t MAPPED_PRESSED = 0x128;   ///< mapped actions: pressed this f
 constexpr uint32_t MAPPED_HELD = 0x12c;      ///< mapped actions: held
 constexpr uint32_t MAPPED_RELEASED = 0x130;  ///< mapped actions: released this frame (one frame per release)
 
-/// Mapped action 1, guard. Attacks, rolls, items and the rest are other bits (7, 8, 10-15 and more).
+/// Mapped action 1, guard: the left hand's action. Attacks, rolls, items and the rest are other bits (0, 7, 8, 10-15
+/// and more).
 constexpr uint32_t ACT_GUARD = 0x2u;
+/// Mapped action 0, the right hand's action: an attack, or the guard with a shield in the right hand or held in both
+/// hands (tested in game 2026-11-30: those raises came with this action and not ACT_GUARD).
+constexpr uint32_t ACT_RIGHT = 0x1u;
 
 /// The start of PlayerActionCtrl::Update.
 constexpr uint8_t SIG_PLAYER_UPDATE[] = {0x40, 0x57, 0x48, 0x83, 0xec, 0x60, 0x80, 0xb9, 0xd0, 0x01, 0x00, 0x00,

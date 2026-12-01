@@ -29,10 +29,11 @@ struct Settings {
 };
 
 /// The 11 guard-raise animations (AABB0010: AA the family, BB 32/33/34) and their Standard windows in 30 fps frames.
-/// 20 fists, claws, whips; 25 spears, halberds, lances, scythes, twinblades, staffs; 29 swords, daggers, katanas, and
-/// the weapons with no raise of their own (axes, hammers; in game 2026-11-28 also the caestus and whip, whose
-/// WeaponTypeParam family is 20); 36 greatswords, greataxes, great hammers; 44/45/46 small shields, medium shields,
-/// greatshields.
+/// 20 fists, claws, whips by WeaponTypeParam, though none has been seen to play it: in game the caestus and whip
+/// (2026-11-28), two claws and the pyromancy flame (2026-11-30) raised with 29's; 25 spears, halberds, lances, scythes,
+/// twinblades, staffs; 29 swords, daggers, katanas, and the weapons with no raise of their own (axes, hammers); 36
+/// greatswords, greataxes, great hammers; 44/45/46 small shields, medium shields, greatshields (BB 34: a shield in the
+/// right hand, seen in game 2026-11-30 for a medium shield).
 constexpr struct {
     uint32_t anim;         ///< the raise animation's ID
     uint8_t standard;      ///< its window in Standard, in frames
@@ -53,13 +54,18 @@ inline int raise_frames(uint32_t guard_id, bool extended) {
 struct Player {
     // Collected by map_frame, taken by update.
     uint32_t held;           ///< mapped actions held at the last mapping, before guard recovery forces guard
-    uint32_t other;          ///< other actions pressed since the last update
+    uint32_t other;          ///< actions other than ACT_GUARD pressed since the last update
+    uint32_t other_right;    ///< actions other than ACT_RIGHT pressed since the last update
     uint32_t guard_pressed;  ///< ACT_GUARD if guard was pressed since the last update
     uint64_t guard_let_go;   ///< when the player last let go of guard themselves, for the log
     // A rise without guard input, decided on the next update.
     bool rise_pending;       ///< the stance rose last update without guard held or pressed
     uint64_t rise_at;        ///< when
-    uint32_t rise_other;     ///< other actions pressed by then
+    uint32_t rise_other;     ///< actions other than ACT_GUARD pressed by then
+    uint32_t rise_other_right;  ///< actions other than ACT_RIGHT pressed by then
+    uint32_t rise_held;      ///< actions held at the rise
+    /// The action that raised the guard: ACT_GUARD, or ACT_RIGHT for a shield in the right hand or held in both hands.
+    uint32_t guard_act;
     // The window: one count of the game's parry counter, held by the Counter.
     bool win_open;           ///< a window is open
     uint64_t win_start;      ///< when it opened (the raise)
@@ -67,7 +73,9 @@ struct Player {
     uint32_t win_track;      ///< the guard track at the last update, for the log
     // Guard recovery.
     bool lock_on;            ///< guard recovery is running
-    bool forced;             ///< the last mapping forced guard held
+    bool forced;             ///< the last mapping forced the guard's action held
+    uint32_t lock_act;       ///< the action guard recovery holds: the one that raised the guard
+    uint32_t forced_act;     ///< the action the last mapping forced
     uint64_t lock_start;     ///< when it started (the raise)
     uint64_t lock_until;     ///< when it ends
 };
@@ -89,55 +97,66 @@ struct Mapped {
 };
 
 /// A new local character (after a load): its window and lock went with the old one, so they're forgotten, not closed,
-/// and its first mapping gets no release edge held back from the old one.
+/// its first mapping gets no release edge held back from the old one, and the input collected for the old one (whose
+/// last mappings may be the only ones seen) doesn't count for the new one.
 inline void new_character(Player &p) {
     p.lock_on = false;
     p.forced = false;
     p.rise_pending = false;
     p.win_open = false;
+    p.held = p.other = p.other_right = p.guard_pressed = 0;
 }
 
 /// Start guard recovery at the raise's time, unless it's off or the running lock started less than RELOCK_US before.
+/// @param act the action that raised the guard, which the lock holds
 /// @return true if it started.
-inline bool lock_start(Player &p, uint64_t at, bool enabled) {
+inline bool lock_start(Player &p, uint64_t at, uint32_t act, bool enabled) {
     if (!enabled || (p.lock_on && at - p.lock_start < RELOCK_US)) return false;
     p.lock_start = at;
     p.lock_until = at + LOCK_US;
     p.lock_on = true;
-    modkit::log::line(2, "lock start");
+    p.lock_act = act;
+    modkit::log::line(2, act == game::ACT_GUARD ? "lock start" : "lock start, holding the right-hand action");
     return true;
 }
 
+/// The actions pressed in one mapping other than `act`, the action that holds the guard. Others pressed in the same
+/// mapping as `act` count as part of its press (a binding that sets two bits).
+inline uint32_t others(uint32_t pressed, uint32_t act) { return pressed & act ? 0 : pressed & ~act; }
+
 /// One input mapping of the local player, called after the game maps the frame's input and before anything reads it.
-/// Notes what the player pressed and held. While guard recovery runs, guard reads as held, with no release edge and no
-/// second press edge; when it ends with guard not held, the game gets the release edge it missed. Another action
-/// pressed ends it here, in the frame the game reads that press, so an attack out of a raise plays as with guard
-/// let go (an attack from a held guard keeps the guard stance, and the lock would otherwise hold it through).
+/// Notes what the player pressed and held. While guard recovery runs, the action that raised the guard (guard, or the
+/// right hand's action for a shield in the right hand or held in both hands) reads as held, with no release edge and
+/// no second press edge; when it ends with that action not held, the game gets the release edge it missed. Another
+/// action pressed ends it here, in the frame the game reads that press, so an attack out of a raise plays as with
+/// guard let go (an attack from a held guard keeps the guard stance, and the lock would otherwise hold it through).
 /// @param in the words the game wrote
 /// @param now this mapping's time
 /// @param enabled guard recovery is on
 /// @return the words for the game to read
 inline Mapped map_frame(Player &p, Mapped in, uint64_t now, bool enabled) {
     using game::ACT_GUARD;
-    // Other actions pressed in the guard press's own frame count as part of it (a binding that sets two bits).
-    uint32_t other = in.pressed & ACT_GUARD ? 0 : in.pressed & ~ACT_GUARD;
-    p.held = in.held, p.other |= other, p.guard_pressed |= in.pressed & ACT_GUARD;
+    using game::ACT_RIGHT;
+    p.held = in.held, p.guard_pressed |= in.pressed & ACT_GUARD;
+    p.other |= others(in.pressed, ACT_GUARD), p.other_right |= others(in.pressed, ACT_RIGHT);
     if (in.released & ACT_GUARD) p.guard_let_go = now;
     if (!enabled) return in;
     Mapped out = in;
+    uint32_t act = p.lock_act, other = others(in.pressed, act);
     bool f = p.lock_on && now < p.lock_until;
     if (f && other) {
         p.lock_on = false, f = false;
         modkit::log::line(2, "lock let go at %llu ms (another action pressed: %x)", (now - p.lock_start) / 1000, other);
     }
+    // An action forced until now and no longer (the lock ended, or a new one holds the other action) gets the release
+    // edge the game missed, if the player isn't holding it.
+    if (p.forced && (!f || p.forced_act != act) && !(in.held & p.forced_act)) out.released |= p.forced_act;
     if (f) {
-        out.held |= ACT_GUARD;
-        out.released &= ~ACT_GUARD;
-        if (p.forced) out.pressed &= ~ACT_GUARD;
-    } else if (p.forced && !(in.held & ACT_GUARD)) {
-        out.released |= ACT_GUARD;
+        out.held |= act;
+        out.released &= ~act;
+        if (p.forced && p.forced_act == act) out.pressed &= ~act;
     }
-    p.forced = f;
+    p.forced = f, p.forced_act = act;
     return out;
 }
 
@@ -170,34 +189,48 @@ inline void window_close(Player &p, uint64_t now, const char *why, Counter &c) {
                       after);
 }
 
-/// A raise at `at`: a window unless one is open, and guard recovery unless another action was pressed with it.
+/// A raise at `at` with action `act`: a window unless one is open (an open one stays its raise's, so a press of the
+/// other hand's action still closes it), and guard recovery holding `act` unless another action was pressed with it
+/// or `act` was already let go (the game has seen that release, so holding it now would raise the guard again).
 template <class Counter>
-inline void raise(Player &p, uint64_t at, uint32_t other, const Frame &f, const Settings &s, Counter &c) {
-    if (!p.win_open) window_open(p, at, f, s, c);
-    if (!other) lock_start(p, at, s.lock);
+inline void raise(Player &p, uint64_t at, uint32_t act, uint32_t other, bool let_go, const Frame &f, const Settings &s,
+                  Counter &c) {
+    if (!p.win_open) {
+        p.guard_act = act;
+        window_open(p, at, f, s, c);
+    }
+    if (let_go) modkit::log::line(2, "no lock: the right-hand action was let go before the raise was confirmed");
+    else if (!other) lock_start(p, at, act, s.lock);
     else modkit::log::line(2, "no lock: another action pressed with the raise (%x)", other);
 }
 
 /// One update of the local player, after the game's own. A rise of the guard stance counts as a raise at once if the
-/// player holds or pressed guard; otherwise only if the stance is still up on the next update, counted from the rise.
-/// The game raises the stance by itself for a single frame as an attack ends, when the attack was pressed with guard
-/// held and guard was let go during it; that gets neither a window nor guard recovery. The window closes after its
-/// length, when another action is pressed, or when the stance drops while guard is held or forced (a guard break, a
-/// stagger); letting go of guard alone keeps it open. Guard recovery ends after LOCK_US or when the stance drops.
+/// player holds or pressed guard; otherwise only if the stance is still up on the next update, counted from the rise,
+/// and then as raised with the right hand's action if that was held or pressed at the rise (a shield in the right
+/// hand or held in both hands guards with it). The game raises the stance by itself for a single frame as an attack
+/// ends, when the attack was pressed with guard held and guard was let go during it; that gets neither a window nor
+/// guard recovery. The window closes after its length, when another action is pressed, or when the stance drops while
+/// the guard's action is held or forced (a guard break, a stagger); letting go of it alone keeps the window open.
+/// Guard recovery ends after LOCK_US or when the stance drops.
 /// @param c the game's parry counter: raise(before, after) and lower(before, after), the counter's value before and
 ///          after; raise returns false if the counter couldn't be read
 template <class Counter>
 inline void update(Player &p, const Frame &f, const Settings &s, Counter &c) {
     using game::ACT_GUARD;
-    uint32_t other = p.other, guard_in = (p.held | p.guard_pressed) & ACT_GUARD;
-    p.other = 0, p.guard_pressed = 0;
-    bool forced = p.lock_on && f.now < p.lock_until;
-    bool held = (p.held & ACT_GUARD) || forced;
+    using game::ACT_RIGHT;
+    uint32_t other = p.other, other_right = p.other_right, guard_in = (p.held | p.guard_pressed) & ACT_GUARD;
+    p.other = 0, p.other_right = 0, p.guard_pressed = 0;
     if (p.rise_pending) {
         p.rise_pending = false;
-        if (f.stance1) {
+        if (f.stance1 && (p.rise_held | p.rise_other) & ACT_RIGHT) {
+            // As a raise with guard held: another action pressed with it closes the window at once (below).
+            modkit::log::line(2, "guard up with the right-hand action, and still up a frame later: counted from "
+                                 "the rise");
+            other_right |= p.rise_other_right;
+            raise(p, p.rise_at, ACT_RIGHT, other_right, !(p.held & ACT_RIGHT), f, s, c);
+        } else if (f.stance1) {
             modkit::log::line(2, "guard up without guard held, and still up a frame later: counted from the rise");
-            raise(p, p.rise_at, other | p.rise_other, f, s, c);
+            raise(p, p.rise_at, ACT_GUARD, other | p.rise_other, false, f, s, c);
         } else {
             modkit::log::line(2, "guard up for one frame only without guard held (%u; let go %llu ms before): no "
                                  "window, no lock",
@@ -205,9 +238,17 @@ inline void update(Player &p, const Frame &f, const Settings &s, Counter &c) {
         }
     }
     if (!f.stance0 && f.stance1) {
-        if (guard_in) raise(p, f.now, other, f, s, c);
-        else p.rise_pending = true, p.rise_at = f.now, p.rise_other = other;
+        if (guard_in) {
+            raise(p, f.now, ACT_GUARD, other, false, f, s, c);
+        } else {
+            p.rise_pending = true, p.rise_at = f.now, p.rise_held = p.held;
+            p.rise_other = other, p.rise_other_right = other_right;
+        }
     }
+    // From here on, another action and the guard held are counted against the action that raised the guard.
+    if (p.guard_act == ACT_RIGHT) other = other_right;
+    bool forced = p.lock_on && f.now < p.lock_until;
+    bool held = (p.held & p.guard_act) || forced;
     if (p.win_open) {
         if (f.now - p.win_start + HALF_FRAME_US >= p.win_len) {
             window_close(p, f.now, "", c);

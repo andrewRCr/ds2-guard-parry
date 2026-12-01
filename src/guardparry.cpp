@@ -12,8 +12,9 @@
 //    game's own parry counter, raised on that frame for the raise animation's frames and lowered once they have
 //    passed in real time (rules.hpp).
 //
-// 2. Guard recovery (lock=1): for 533 ms after the player raises their guard, the game's guard action reads as held,
-//    so letting go of block early doesn't lower the guard until then. It is forced in the player's mapped actions,
+// 2. Guard recovery (lock=1): for 533 ms after the player raises their guard, the action that raised it reads as held
+//    (the game's guard action, or the right hand's action for a shield in the right hand or held in both hands), so
+//    letting go of block early doesn't lower the guard until then. It is forced in the player's mapped actions,
 //    after the key config (controller and keyboard alike, any binding), the moment the pad manipulator maps the
 //    frame's input, so all the game's input handling that frame sees it.
 //
@@ -35,7 +36,7 @@
 #include <stdint.h>
 #include <wchar.h>
 
-#define VERSION "1.0-rc8"
+#define VERSION "1.0-rc9"
 
 namespace {
 

@@ -55,8 +55,9 @@ The DLL is C++20, in `src/`:
 
 builds `DS2_GuardParry.dll` into `build/` and runs the tests, one named case each: the rules with made-up frames;
 the build checks against a made-up image of the game's memory, and against the game's own exe with `--exe`; and the
-built DLL loaded in another program under Wine, where it must log its settings and change nothing. 1.0-rc8, the first
-C++ build, passed all 41 cases on 2026-11-29 (DLL sha256 `a38cb1797c056711…`); it hasn't run in game yet.
+built DLL loaded in another program under Wine, where it must log its settings and change nothing. 1.0-rc9, which
+gives guard recovery to a shield raised with the right hand's action, passed all 53 cases on 2026-11-30 (DLL sha256
+`5eb561316ca1a529…`); it hasn't run in game yet.
 
 ## Build (1.0 with the TAE, as first built)
 
