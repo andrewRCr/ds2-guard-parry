@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+
 # run.py: build Guard Parry's DLL and its tests, and run them
 #
 #   run.py <x86_64-w64-mingw32-clang++> [--wine <wine>] [--exe <DarkSoulsII.exe>] [case ...]
@@ -8,6 +10,7 @@
 # (wine from PATH, or --wine; WINEPREFIX as set in the environment). --exe gives the game's own DarkSoulsII.exe, for
 # the case that checks the real game's code; without it that case is skipped. the settings file the release ships,
 # DS2_GuardParry.ini in the project, is loaded with the DLL as one case. exit status 0 if everything passes.
+
 import hashlib
 import os
 import subprocess

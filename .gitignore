@@ -1,4 +1,4 @@
-# Builds and logs
+# builds and logs
 build/
 releases/
 *.dll

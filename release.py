@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+
 # release.py: build the Guard Parry release for Dark Souls II: Scholar of the First Sin
 #
 #   release.py <x86_64-w64-mingw32-clang++> <out dir>
@@ -10,6 +12,7 @@
 # out: <out>/DS2_GuardParry_<version>.zip, holding the mod folder DS2_GuardParry/ (DS2_GuardParry.dll, and
 # DS2_GuardParry.ini from the project), DS2_GuardParry_README.txt (README-release.txt), LICENSE.txt and
 # THIRD-PARTY.md. text files get Windows line endings. the archive is read back. standard library only.
+
 import hashlib
 import os
 import re
