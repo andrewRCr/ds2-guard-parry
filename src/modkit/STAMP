@@ -1,3 +1,3 @@
-modkit 0.1.1
-sha256 abd8671982c1ea82b2dd96e58309cfd5c74ac32ba4d0e24205140f0555415a82
+modkit 0.2.1
+sha256 08f08c70457c890341c01e6f61c4a9fed50856a9a75cc0b5d44fe433dc158e87
 A copy of modkit, written by modkit's sync tool: change modkit itself, then copy it again.
