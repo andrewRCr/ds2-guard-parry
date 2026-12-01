@@ -2,9 +2,8 @@
 
 Goal: as in my Guard Parry for DS3, DSR and Elden Ring, the first frames of raising a guard parry.
 
-Status (2026-11-30): DLL-only release candidates tested in game with every kind of raise; 1.0-rc9, which gives guard
-recovery to shields raised with the right hand, still needs its check in game. Publishing held until then and the
-release rework (`RELEASE.md`, Held).
+Status (2026-11-30): 1.0-rc9 tested in game with every kind of raise; publishing held for the release rework
+(`RELEASE.md`, Held).
 
 ## The 2024 attempt (read 2026-11-26)
 
@@ -58,7 +57,7 @@ builds `DS2_GuardParry.dll` into `build/` and runs the tests, one named case eac
 the build checks against a made-up image of the game's memory, and against the game's own exe with `--exe`; and the
 built DLL loaded in another program under Wine, where it must log its settings and change nothing. 1.0-rc9, which
 gives guard recovery to a shield raised with the right hand's action, passed all 53 cases on 2026-11-30 (DLL sha256
-`5eb561316ca1a529…`); it hasn't run in game yet.
+`5eb561316ca1a529…`).
 
 ## Build (1.0 with the TAE, as first built)
 
@@ -88,3 +87,7 @@ claws and the pyromancy flame guarded and parried with the sword raise (29330010
 did. A medium shield in the right hand raised with the right-hand shield raise (45340010, 4 frames). Those raises, and
 those of a shield held in both hands, came with the right hand's action instead of the guard action: each got its
 window, but no guard recovery. 1.0-rc9 adds it.
+
+1.0-rc9, the same day: with a shield held in both hands and with one in the right hand, every raise got its 4-frame
+window and guard recovery on the right hand's action. Quick taps kept the guard up for its 533 ms, and an attack out
+of a raise ended recovery at once and dropped the guard.
