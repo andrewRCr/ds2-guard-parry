@@ -28,6 +28,7 @@
 #include "modkit/ini.hpp"
 #include "modkit/log.hpp"
 #include "modkit/mem.hpp"
+#include "modkit/patch.hpp"
 #include "rules.hpp"
 
 #include <windows.h>
@@ -136,17 +137,6 @@ void h_map(void *mapped, void *device, void *config) {
     if (out.pressed != in.pressed) write32(mp + game::MAPPED_PRESSED, out.pressed);
 }
 
-// Point a vtable slot at fn, if it still holds expect (the game's own function). One atomic compare-and-swap, so a
-// game thread never reads half a pointer, and a hook another mod writes in the meantime is never overwritten.
-bool patch_slot(uint64_t *slot, const void *fn, uint64_t expect) {
-    DWORD old;
-    if (*slot != expect || !VirtualProtect(slot, 8, PAGE_READWRITE, &old)) return false;
-    bool ok = (uint64_t)InterlockedCompareExchange64((volatile LONG64 *)slot, (LONG64)(uint64_t)fn, (LONG64)expect) ==
-              expect;
-    VirtualProtect(slot, 8, old, &old);
-    return ok;
-}
-
 // Start-up, on a thread of its own so nothing runs under the loader lock: the settings, the log, the checks, then the
 // hooks.
 DWORD WINAPI worker(LPVOID) {
@@ -193,9 +183,10 @@ DWORD WINAPI worker(LPVOID) {
         modkit::log::line(1, "couldn't hook the input mapping; nothing changed");
         return 0;
     }
+    // The slot is swapped only if it still holds the game's own function, so another mod's hook stays in place.
     uint64_t *slot = (uint64_t *)(base + game::RVA_PLAYER_ACT_VT) + game::SLOT_PLAYER_UPDATE;
     o_player_update = (PlayerUpdate)(void *)(base + game::RVA_PLAYER_UPDATE);
-    bool ok = patch_slot(slot, (const void *)h_player_update, g_base + game::RVA_PLAYER_UPDATE);
+    bool ok = modkit::swap_slot(slot, (const void *)h_player_update, (const void *)o_player_update);
     modkit::log::line(1, "parry window %s; guard recovery %s", ok ? "on" : "FAILED",
                       !ok ? "FAILED" : !g_settings.lock ? "off (lock=0)" : "on");
     return 0;
