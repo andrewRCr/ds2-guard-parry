@@ -3,3 +3,5 @@ build/
 releases/
 *.dll
 *.log
+# Python bytecode, written when release.py imports the tests' build flags
+__pycache__/
