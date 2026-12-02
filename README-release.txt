@@ -75,3 +75,4 @@ CREDITS AND LICENSE
 Loaded by katalash's Mod Engine. SilkySouls2 (borgCode, MIT license) gave the starting points for finding the game's
 parry and guard code; none of its code is included. Guard Parry is under the MIT license (LICENSE.txt); the runtime
 code its compiler links in comes with its own notices (THIRD-PARTY.md).
+Source code: https://github.com/andrewRCr/ds2-guard-parry
