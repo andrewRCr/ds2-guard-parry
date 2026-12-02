@@ -84,6 +84,9 @@ The first builds `DS2_GuardParry.dll` into `build/` and runs the tests; `--exe` 
 exe. The second builds the release zip, `DS2_GuardParry_1.0.zip`, and checks the DLL against the build tested in game
 (1.0: sha256 `78165041acf56197…`) and the notices in `THIRD-PARTY.md` against the toolchain's own files.
 
+CI (`.github/workflows/ci.yml`) does both at every push: the tests on Windows, without `--exe`, and the release build
+on Linux with the same llvm-mingw, which fails unless the DLL matches.
+
 ## License
 
 MIT (`LICENSE`); `src/modkit/` carries its own MIT `LICENSE`. Credits, and the notices for the runtime code the
