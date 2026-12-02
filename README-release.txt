@@ -4,10 +4,10 @@ The first frames of raising your guard are a parry window: block an attack you c
 up and you parry it instead, as in the Guard Parry versions for Dark Souls III, Dark Souls Remastered and Elden Ring.
 Letting go of block early still gives the full window; attacking, rolling or a guard break ends it.
 
-Guard recovery, as in Elden Ring: once you raise your guard, it stays up for 0.533 seconds (16 frames) even if you
-let go, so tapping block can no longer fish for parries. Attacking, rolling or anything else still takes over at
-once, as with the button held. Works on controller and keyboard, with any key binding, and with a shield in either
-hand or held in both hands.
+Guard recovery: once you raise your guard, it stays up for 0.533 seconds (16 frames) even if you let go, so tapping
+block can no longer fish for parries. Attacking, rolling or anything else still takes over at once, as with the
+button held. Works on controller and keyboard, with any key binding, and with a shield in either hand or held in
+both hands.
 
 A single DLL: it replaces no game files. For offline play only.
 

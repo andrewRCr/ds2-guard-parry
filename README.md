@@ -6,9 +6,9 @@ by Mod Engine that replaces no game files. For offline play.
 - **Parry window.** The first frames of raising your guard are a parry window: block an attack you could parry just as
   your guard comes up and you parry it instead. Letting go of block early still gives the full window; attacking,
   rolling or a guard break ends it.
-- **Guard recovery,** as in Elden Ring. Once you raise your guard, it stays up for 0.533 seconds even if you let go, so
-  tapping block can no longer fish for parries; attacking, rolling or anything else still takes over at once. It works
-  on controller and keyboard, with any key binding, and with a shield in either hand or held in both hands.
+- **Guard recovery.** Once you raise your guard, it stays up for 0.533 seconds even if you let go, so tapping block can
+  no longer fish for parries; attacking, rolling or anything else still takes over at once. It works on controller and
+  keyboard, with any key binding, and with a shield in either hand or held in both hands.
 
 ## Requirements
 

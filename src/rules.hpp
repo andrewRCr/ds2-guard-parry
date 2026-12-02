@@ -18,7 +18,7 @@
 
 namespace gp {
 
-constexpr uint64_t LOCK_US = 533000;      ///< guard recovery: 16 frames at 30 fps, as in Elden Ring
+constexpr uint64_t LOCK_US = 533000;      ///< guard recovery: 16 frames at 30 fps, as in every Guard Parry version
 constexpr uint64_t RELOCK_US = 300000;    ///< a raise this soon after a lock started doesn't start it again
 constexpr uint64_t HALF_FRAME_US = 8000;  ///< about half a 60 fps frame: a window closes on the update nearest its end
 constexpr int EXTENDED_FRAMES = 7;        ///< parry_window=extended: every raise
