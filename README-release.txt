@@ -11,6 +11,31 @@ hand or held in both hands.
 
 A single DLL: it replaces no game files. For offline play only.
 
+REQUIREMENTS
+- Dark Souls II: Scholar of the First Sin (64-bit), the current Steam version. On any other version the DLL changes
+  nothing and says so in its log.
+- Mod Engine (katalash) 0.1.16, which loads the DLL.
+- Offline play. Mod Engine's blockNetworkAccess=1 keeps the game offline; leave it on.
+
+INSTALL
+1. Install Mod Engine: put its dinput8.dll and modengine.ini in the game's Game folder, beside DarkSoulsII.exe.
+2. Put the {folder} folder in the same Game folder.
+3. In modengine.ini, set these two lines:
+     chainDInput8DLLPath="\{folder}\{folder}.dll"
+     blockNetworkAccess=1
+   Guard Parry doesn't use Mod Engine's mod folder, so leave useModOverrideDirectory and modOverrideDirectory as they
+   are: other mods may need them.
+4. Start the game. {folder}\{folder}.log should end with "parry window on; guard recovery on".
+On Linux or Steam Deck (Proton), also set the game's launch options to: WINEDLLOVERRIDES="dinput8=n,b" %command%
+
+UNINSTALL
+Delete the {folder} folder and the chainDInput8DLLPath line, or remove Mod Engine's dinput8.dll to turn all mods off.
+
+SETTINGS ({folder}.ini, beside the DLL; read when the game starts)
+- parry_window=standard or extended: the window lengths below.
+- lock=0 turns guard recovery off.
+- log=2 also logs every parry window and guard recovery, for reporting problems; log=0 writes no log.
+
 PARRY WINDOWS
 In frames at 30 FPS from the first frame of the raise (6 frames = 0.2 seconds). With parry_window=standard, the
 default:
@@ -30,28 +55,6 @@ game's data, these are:
 - 5: Drakekeeper's Warpick, Archdrake Mace and Bewitched Alonne Sword guard like spears and halberds.
 - 4: Gyrm Axe and Butcher's Knife guard like greataxes and great hammers.
 
-REQUIREMENTS
-- Dark Souls II: Scholar of the First Sin (64-bit), the current Steam version. On any other version the DLL changes
-  nothing and says so in its log.
-- Mod Engine (katalash) 0.1.16, which loads the DLL.
-- Offline play. Mod Engine's blockNetworkAccess=1 keeps the game offline; leave it on.
-
-INSTALL
-1. Install Mod Engine: put its dinput8.dll and modengine.ini in the game's Game folder, beside DarkSoulsII.exe.
-2. Put the {folder} folder in the same Game folder.
-3. In modengine.ini, set these two lines:
-     chainDInput8DLLPath="\{folder}\{folder}.dll"
-     blockNetworkAccess=1
-   Guard Parry doesn't use Mod Engine's mod folder, so leave useModOverrideDirectory and modOverrideDirectory as they
-   are: other mods may need them.
-4. Start the game. {folder}\{folder}.log should end with "parry window on; guard recovery on".
-On Linux or Steam Deck (Proton), also set the game's launch options to: WINEDLLOVERRIDES="dinput8=n,b" %command%
-
-SETTINGS ({folder}.ini, beside the DLL; read when the game starts)
-- parry_window=standard or extended: the window lengths above.
-- lock=0 turns guard recovery off.
-- log=2 also logs every parry window and guard recovery, for reporting problems; log=0 writes no log.
-
 COMPATIBILITY
 - Guard Parry replaces no game files, so mods that change the player's animations (timeact/chr/c000100_pl.tae, such
   as Player Enhancements), regulation and param mods (enc_regulation.bnd.dcx), and texture or other visual mods don't
@@ -63,8 +66,10 @@ COMPATIBILITY
 - Before changing anything, Guard Parry checks that the game code it hooks is the game's own. If another DLL mod has
   hooked the same place first, it changes nothing and says so in its log.
 
-UNINSTALL
-Delete the {folder} folder and the chainDInput8DLLPath line, or remove Mod Engine's dinput8.dll to turn all mods off.
+TESTED
+In game under Proton (Steam on Linux), with Mod Engine 0.1.16, DS2LightingEngine and Player Enhancements, with shields
+of all three sizes (in the left hand, the right hand and both hands) and two-handed weapons of 14 classes. Not yet
+tested on Windows.
 
 CREDITS AND LICENSE
 Loaded by katalash's Mod Engine. SilkySouls2 (borgCode, MIT license) gave the starting points for finding the game's
