@@ -15,16 +15,18 @@ REQUIREMENTS
 - Dark Souls II: Scholar of the First Sin (64-bit), the current Steam version. On any other version the DLL changes
   nothing and says so in its log.
 - Mod Engine (katalash) 0.1.16, which loads the DLL.
-- Offline play. Mod Engine's blockNetworkAccess=1 keeps the game offline; leave it on.
+- Offline play. blockNetworkAccess=1 in modengine.ini keeps the game offline (INSTALL, step 3); leave it on.
 
 INSTALL
 1. Install Mod Engine: put its dinput8.dll and modengine.ini in the game's Game folder, beside DarkSoulsII.exe.
 2. Put the {folder} folder in the same Game folder.
-3. In modengine.ini, set these two lines:
+3. In modengine.ini, set this line:
      chainDInput8DLLPath="\{folder}\{folder}.dll"
-     blockNetworkAccess=1
    Guard Parry doesn't use Mod Engine's mod folder, so leave useModOverrideDirectory and modOverrideDirectory as they
-   are: other mods may need them.
+   are: other mods may need them. Then add these two lines at the end of the file, which Mod Engine's own copy doesn't
+   have (if the file already has an [online] section, set blockNetworkAccess=1 there instead):
+     [online]
+     blockNetworkAccess=1
 4. Start the game. {folder}\{folder}.log should end with "parry window on; guard recovery on".
 On Linux or Steam Deck (Proton), also set the game's launch options to: WINEDLLOVERRIDES="dinput8=n,b" %command%
 
@@ -68,8 +70,8 @@ COMPATIBILITY
 
 TESTED
 In game under Proton (Steam on Linux), with Mod Engine 0.1.16, DS2LightingEngine and Player Enhancements, with shields
-of all three sizes (in the left hand, the right hand and both hands) and two-handed weapons of 14 classes. Not yet
-tested on Windows.
+of all three sizes (in the left hand, the right hand and both hands) and two-handed weapons of 14 classes. Also in
+game on Windows, with Mod Engine 0.1.16 and DS2 Start & Quit Fixes.
 
 CREDITS AND LICENSE
 Loaded by katalash's Mod Engine. SilkySouls2 (borgCode, MIT license) gave the starting points for finding the game's

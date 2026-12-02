@@ -24,8 +24,14 @@ From the release zip, `DS2_GuardParry_1.0.zip`:
 1. Install Mod Engine: put its `dinput8.dll` and `modengine.ini` in the game's `Game` folder, beside
    `DarkSoulsII.exe`.
 2. Put the `DS2_GuardParry` folder in the same `Game` folder.
-3. In `modengine.ini`, set `chainDInput8DLLPath="\DS2_GuardParry\DS2_GuardParry.dll"` and `blockNetworkAccess=1`.
-   Leave `useModOverrideDirectory` and `modOverrideDirectory` as they are: other mods may need them.
+3. In `modengine.ini`, set `chainDInput8DLLPath="\DS2_GuardParry\DS2_GuardParry.dll"`. Leave
+   `useModOverrideDirectory` and `modOverrideDirectory` as they are: other mods may need them. Then add these two lines
+   at the end of the file, which Mod Engine's own copy doesn't have (if the file already has an `[online]` section, set
+   `blockNetworkAccess=1` there instead):
+
+       [online]
+       blockNetworkAccess=1
+
 4. Start the game. `DS2_GuardParry\DS2_GuardParry.log` should end with "parry window on; guard recovery on".
 
 Under Proton, also set the game's launch options to `WINEDLLOVERRIDES="dinput8=n,b" %command%`.
@@ -57,11 +63,10 @@ A few weapons guard with another class's moveset and get that class's window; `R
 ## Tested and known issues
 
 1.0 was tested in game on the Steam version under Proton (SteamOS), with Mod Engine 0.1.16, DS2LightingEngine and
-Player Enhancements' QoL animation and regulation files. Its release candidates, the same code under another version
-name, were tested with shields of all three sizes, in the left hand, the right hand and both hands, and with
-two-handed weapons of 14 classes.
+Player Enhancements' QoL animation and regulation files, and on Windows with Mod Engine 0.1.16 and DS2 Start & Quit
+Fixes. Its release candidates, the same code under another version name, were tested with shields of all three sizes,
+in the left hand, the right hand and both hands, and with two-handed weapons of 14 classes.
 
-- Not yet tested on Windows.
 - Mod Engine chains one DLL: if `chainDInput8DLLPath` already names another mod's DLL, only one of the two can load.
 - Parry windows follow whichever of the game's 11 guard-raise animations plays; a mod that adds a new one gets no
   window on it (guard recovery still applies).
