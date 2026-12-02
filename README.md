@@ -12,8 +12,8 @@ by Mod Engine that replaces no game files. For offline play.
 
 ## Requirements
 
-- Dark Souls II: Scholar of the First Sin (64-bit), the current Steam version (exe timestamp `0x6322ef1d`). On any
-  other version the DLL changes nothing and says so in its log.
+- Dark Souls II: Scholar of the First Sin, the current Steam version (exe timestamp `0x6322ef1d`). On any other
+  version the DLL changes nothing and says so in its log.
 - Windows, or Linux and Steam Deck under Proton.
 - Mod Engine 1 (katalash, 0.1.16), which loads the DLL, with `blockNetworkAccess=1` to keep the game offline.
 
@@ -46,7 +46,7 @@ To remove it, delete the `DS2_GuardParry` folder and the `chainDInput8DLLPath` l
 | Setting | Default | |
 | --- | --- | --- |
 | `parry_window` | standard | `standard`: by shield or weapon class, below; `extended`: 7 frames (0.233 s) for every raise, greatshields included |
-| `lock` | 1 | 1 = guard recovery: for 533 ms (16 frames at 30 fps) after a raise, the action that raised the guard reads as held; 0 = the game's own behaviour |
+| `lock` | 1 | 1 = guard recovery: your guard stays up for 533 ms (16 frames at 30 fps) after you raise it; 0 = the game's own behaviour |
 | `log` | 1 | `DS2_GuardParry.log` beside the DLL, rewritten at each launch: 0 = none; 1 = start-up and problems; 2 = also every parry window and guard recovery |
 
 Standard windows, in frames at 30 fps from the first frame of the raise (6 frames = 0.2 s):
@@ -60,20 +60,20 @@ Standard windows, in frames at 30 fps from the first frame of the raise (6 frame
 
 A few weapons guard with another class's moveset and get that class's window; `README-release.txt` lists them.
 
-## Tested and known issues
+## Compatibility and known issues
 
-1.0 was tested in game on the Steam version under Proton (SteamOS), with Mod Engine 0.1.16, DS2LightingEngine and Player
-Enhancements' QoL animation and regulation files, and on Windows with Mod Engine 0.1.16 and DS2 Clean Launch. Its
-release candidates, the same code under another version name, were tested with shields of all three sizes, in the left
-hand, the right hand and both hands, and with two-handed weapons of 14 classes.
-
-- With `blockNetworkAccess=1`, Mod Engine's network block makes the game crash as it quits to the desktop (on Windows,
-  an error box), after it has saved. DS2 Clean Launch fixes this.
+- It replaces no game files, so animation, regulation, param and visual mods don't conflict with it. A mod that adds a
+  new guard-raise animation gets no parry window on it (guard recovery still applies).
 - Mod Engine chains one DLL: if `chainDInput8DLLPath` already names another mod's DLL, only one of the two can load.
-- Parry windows follow whichever of the game's 11 guard-raise animations plays; a mod that adds a new one gets no
-  window on it (guard recovery still applies).
-- Before changing anything, the DLL checks that the game code it hooks is the game's own. If another DLL mod has
-  hooked the same place first, it changes nothing and says so in its log.
+- A `dxgi.dll` renderer loads separately and doesn't conflict.
+- If another DLL mod has already hooked the same part of the game, Guard Parry stays off and says so in its log.
+- With `blockNetworkAccess=1`, the game crashes as it quits to the desktop (on Windows, an error box). That is Mod
+  Engine's network block, with or without Guard Parry.
+
+## Tested
+
+1.0 was tested with the Steam version on Windows and on SteamOS (Proton), with Mod Engine 0.1.16, with shields of all
+three sizes and two-handed weapons.
 
 ## Build
 

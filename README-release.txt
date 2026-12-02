@@ -12,8 +12,8 @@ hand or held in both hands.
 A single DLL: it replaces no game files. For offline play only.
 
 REQUIREMENTS
-- Dark Souls II: Scholar of the First Sin (64-bit), the current Steam version. On any other version the DLL changes
-  nothing and says so in its log.
+- Dark Souls II: Scholar of the First Sin, the current Steam version. On any other version it changes nothing and says
+  so in its log.
 - Mod Engine (katalash) 0.1.16, which loads the DLL.
 - Offline play. blockNetworkAccess=1 in modengine.ini keeps the game offline (INSTALL, step 3); leave it on.
 
@@ -57,23 +57,19 @@ game's data, these are:
 - 5: Drakekeeper's Warpick, Archdrake Mace and Bewitched Alonne Sword guard like spears and halberds.
 - 4: Gyrm Axe and Butcher's Knife guard like greataxes and great hammers.
 
-COMPATIBILITY
-- Guard Parry replaces no game files, so mods that change the player's animations (timeact/chr/c000100_pl.tae, such
-  as Player Enhancements), regulation and param mods (enc_regulation.bnd.dcx), and texture or other visual mods don't
-  conflict with it. Windows follow whichever of the game's 11 guard-raise animations plays; a mod that adds a new one
-  gets no window on it (guard recovery still applies).
+COMPATIBILITY AND KNOWN ISSUES
+- Guard Parry replaces no game files, so animation, regulation, param and visual mods don't conflict with it. A mod
+  that adds a new guard-raise animation gets no parry window on it (guard recovery still applies).
 - Mod Engine chains one DLL. If chainDInput8DLLPath already names another mod's DLL, only one of the two can load. A
   mod that ships its own Mod Engine needs the chainDInput8DLLPath line in that copy's modengine.ini.
-- With blockNetworkAccess=1, Mod Engine's network block makes the game crash as it quits to the desktop (on Windows,
-  an error box), after it has saved. DS2 Clean Launch fixes this.
-- A dxgi.dll renderer such as DS2LightingEngine loads separately and doesn't conflict.
-- Before changing anything, Guard Parry checks that the game code it hooks is the game's own. If another DLL mod has
-  hooked the same place first, it changes nothing and says so in its log.
+- A dxgi.dll renderer loads separately and doesn't conflict.
+- If another DLL mod has already hooked the same part of the game, Guard Parry stays off and says so in its log.
+- With blockNetworkAccess=1, the game crashes as it quits to the desktop (on Windows, an error box). That is Mod
+  Engine's network block, with or without Guard Parry.
 
 TESTED
-In game under Proton (Steam on Linux), with Mod Engine 0.1.16, DS2LightingEngine and Player Enhancements, with shields
-of all three sizes (in the left hand, the right hand and both hands) and two-handed weapons of 14 classes. Also in
-game on Windows, with Mod Engine 0.1.16 and DS2 Clean Launch.
+With the Steam version on Windows and on SteamOS (Proton), with Mod Engine 0.1.16, with shields of all three sizes
+and two-handed weapons.
 
 CREDITS AND LICENSE
 Loaded by katalash's Mod Engine. SilkySouls2 (borgCode, MIT license) gave the starting points for finding the game's
