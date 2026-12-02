@@ -64,6 +64,8 @@ COMPATIBILITY
   gets no window on it (guard recovery still applies).
 - Mod Engine chains one DLL. If chainDInput8DLLPath already names another mod's DLL, only one of the two can load. A
   mod that ships its own Mod Engine needs the chainDInput8DLLPath line in that copy's modengine.ini.
+- With blockNetworkAccess=1, Mod Engine's network block makes the game crash as it quits to the desktop (on Windows,
+  an error box), after it has saved. DS2 Clean Launch fixes this.
 - A dxgi.dll renderer such as DS2LightingEngine loads separately and doesn't conflict.
 - Before changing anything, Guard Parry checks that the game code it hooks is the game's own. If another DLL mod has
   hooked the same place first, it changes nothing and says so in its log.
@@ -71,7 +73,7 @@ COMPATIBILITY
 TESTED
 In game under Proton (Steam on Linux), with Mod Engine 0.1.16, DS2LightingEngine and Player Enhancements, with shields
 of all three sizes (in the left hand, the right hand and both hands) and two-handed weapons of 14 classes. Also in
-game on Windows, with Mod Engine 0.1.16 and DS2 Start & Quit Fixes.
+game on Windows, with Mod Engine 0.1.16 and DS2 Clean Launch.
 
 CREDITS AND LICENSE
 Loaded by katalash's Mod Engine. SilkySouls2 (borgCode, MIT license) gave the starting points for finding the game's

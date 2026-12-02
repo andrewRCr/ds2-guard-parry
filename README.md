@@ -62,11 +62,13 @@ A few weapons guard with another class's moveset and get that class's window; `R
 
 ## Tested and known issues
 
-1.0 was tested in game on the Steam version under Proton (SteamOS), with Mod Engine 0.1.16, DS2LightingEngine and
-Player Enhancements' QoL animation and regulation files, and on Windows with Mod Engine 0.1.16 and DS2 Start & Quit
-Fixes. Its release candidates, the same code under another version name, were tested with shields of all three sizes,
-in the left hand, the right hand and both hands, and with two-handed weapons of 14 classes.
+1.0 was tested in game on the Steam version under Proton (SteamOS), with Mod Engine 0.1.16, DS2LightingEngine and Player
+Enhancements' QoL animation and regulation files, and on Windows with Mod Engine 0.1.16 and DS2 Clean Launch. Its
+release candidates, the same code under another version name, were tested with shields of all three sizes, in the left
+hand, the right hand and both hands, and with two-handed weapons of 14 classes.
 
+- With `blockNetworkAccess=1`, Mod Engine's network block makes the game crash as it quits to the desktop (on Windows,
+  an error box), after it has saved. DS2 Clean Launch fixes this.
 - Mod Engine chains one DLL: if `chainDInput8DLLPath` already names another mod's DLL, only one of the two can load.
 - Parry windows follow whichever of the game's 11 guard-raise animations plays; a mod that adds a new one gets no
   window on it (guard recovery still applies).
