@@ -4,14 +4,16 @@
 //
 //   guardparry_test.exe --dll <DS2_GuardParry.dll> [--exe <DarkSoulsII.exe>] [case ...]
 //
-// the rules (rules.hpp) are called with made-up frames and a stand-in parry counter, at 60 fps. the build checks
-// (game.hpp) run against a made-up image of the game's memory, and against the real game's exe when --exe gives it,
-// mapped here as Windows would map it. the built DLL is loaded the way the game loads it, by a child process of this
-// program, each time from a folder of its own with the settings the case writes; on this program, which isn't the
+// the rules (rules.hpp) are called with made-up frames and a stand-in parry counter, at 60 fps; the hit rule (hit.hpp)
+// with made-up hits, and its reading of the game with made-up objects in memory and a stand-in guard check. the build
+// checks (game.hpp) run against a made-up image of the game's memory, and against the real game's exe when --exe gives
+// it, mapped here as Windows would map it. the built DLL is loaded the way the game loads it, by a child process of
+// this program, each time from a folder of its own with the settings the case writes; on this program, which isn't the
 // game, it must log its settings and change nothing. runs every case, or only the ones named; exit status 0 if all
 // pass.
 
 #include "../src/game.hpp"
+#include "../src/hit.hpp"
 #include "../src/rules.hpp"
 
 #include <windows.h>
@@ -526,9 +528,192 @@ static void a_new_character_forgets_a_pending_rise() {
     CHECK(!t.p.win_open && !t.p.lock_on && t.c.raised == 0);
 }
 
+// ---- A hit inside the window --------------------------------------------------------------------------------------
+
+// a full hit the game's hit check found while Guard Parry's window held the parry counter, 150 ms into the window
+static gp::Hit window_hit(bool guard_up) {
+    gp::Hit h = {};
+    h.result = game::RESULT_HIT, h.ours = true, h.guard_up = guard_up, h.into = 150000;
+    return h;
+}
+
+// the game's guard check, standing in: what it answers, and how often it was asked
+struct FakeGuard {
+    bool takes = true;
+    int asked = 0;
+    bool operator()() { return asked++, takes; }
+};
+
+static void a_hit_in_the_window_is_blocked_once_the_guard_is_up_and_takes_it() {
+    FakeGuard g;
+    CHECK(gp::window_hit(window_hit(true), [&] { return g(); }) == game::RESULT_BLOCKED);
+    CHECK(g.asked == 1);
+    CHECK(logged("  hit at 150 ms not parried: blocked by the guard"));
+}
+
+static void a_hit_in_the_window_before_the_guard_is_up_stays_a_hit() {
+    FakeGuard g;
+    CHECK(gp::window_hit(window_hit(false), [&] { return g(); }) == game::RESULT_HIT);
+    CHECK(g.asked == 0);
+    CHECK(logged("  hit at 150 ms not parried: the guard isn't up yet"));
+}
+
+static void a_hit_in_the_window_the_guard_doesnt_take_stays_a_hit() {
+    FakeGuard g;
+    g.takes = false;
+    CHECK(gp::window_hit(window_hit(true), [&] { return g(); }) == game::RESULT_HIT);
+    CHECK(g.asked == 1);
+    CHECK(logged("  hit at 150 ms not parried: the guard doesn't take it"));
+}
+
+static void the_forced_guard_blocks_a_hit_in_the_window_before_the_guard_is_up() {
+    FakeGuard g;
+    gp::Hit h = window_hit(false);
+    h.forced = true;
+    CHECK(gp::window_hit(h, [&] { return g(); }) == game::RESULT_BLOCKED);
+    CHECK(g.asked == 0);
+}
+
+static void a_hit_with_the_games_own_parry_up_is_left_as_the_game_found_it() {
+    FakeGuard g;
+    gp::Hit h = window_hit(true);
+    h.ours = false;
+    CHECK(gp::window_hit(h, [&] { return g(); }) == game::RESULT_HIT);
+    CHECK(g.asked == 0);
+    CHECK(g_log_n == 0);
+}
+
+static void a_parry_or_a_block_in_the_window_is_left_as_the_game_found_it() {
+    FakeGuard g;
+    gp::Hit h = window_hit(true);
+    h.result = 5;
+    CHECK(gp::window_hit(h, [&] { return g(); }) == 5);
+    h.result = game::RESULT_BLOCKED;
+    CHECK(gp::window_hit(h, [&] { return g(); }) == game::RESULT_BLOCKED);
+    CHECK(g.asked == 0);
+    CHECK(g_log_n == 0);
+}
+
+// the game's objects for one hit on the local player, made up in memory: the damage controller, the character, its
+// state and guard objects, the attack record and the hit. as set up, a full hit 150 ms into the window, with the
+// counter up for the window only and the guard up.
+struct FakeHit {
+    uint8_t *mem;
+    uint64_t self, chr, state, guard, rec, attack, hit;
+    uint32_t result[2] = {game::RESULT_HIT, 0x77};
+    gp::Window w;
+    FakeHit() {
+        mem = (uint8_t *)VirtualAlloc(nullptr, 0x8000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        uint64_t b = (uint64_t)mem;
+        self = b, chr = b + 0x1000, state = b + 0x2000, guard = b + 0x3000, rec = b + 0x4000, attack = b + 0x5000,
+        hit = b + 0x6000;
+        q(self + game::DMG_CHR) = chr, q(chr + game::CHR_STATE) = state, q(chr + game::CHR_GUARD) = guard;
+        d(state + game::STATE_PARRY) = 1, d(state + game::STATE_GUARD) = 1;
+        q(rec + game::REC_ATTACK) = attack, q(hit + game::HIT_SOURCE) = 0x51515151;
+        for (int i = 0; i < 16; i++) mem[hit - b + game::HIT_DIR + i] = (uint8_t)(0xa0 + i);
+        w = {chr, state, true, 10000000};
+    }
+    ~FakeHit() { VirtualFree(mem, 0, MEM_RELEASE); }
+    uint64_t &q(uint64_t a) { return *(uint64_t *)a; }
+    uint32_t &d(uint64_t a) { return *(uint32_t *)a; }
+    void run(gp::GuardCheck g);
+};
+
+// the game's guard check, standing in: what it was given, and its answer
+static struct {
+    int calls;
+    uint64_t self, attack, source;
+    uint8_t dir[16];
+    bool aligned;
+    bool takes;
+} g_guard;
+
+static bool fake_guard(void *self, uint64_t attack, uint64_t source, const void *dir) {
+    g_guard.calls++, g_guard.self = (uint64_t)self, g_guard.attack = attack, g_guard.source = source;
+    memcpy(g_guard.dir, dir, 16);
+    g_guard.aligned = (uintptr_t)dir % 16 == 0;
+    return g_guard.takes;
+}
+
+void FakeHit::run(gp::GuardCheck g) {
+    g_guard = {};
+    g_guard.takes = true;
+    gp::fix_hit((void *)self, result, (const void *)rec, (const void *)hit, w, 10150000, g);
+}
+
+static void the_hook_blocks_a_full_hit_in_the_window_and_gives_the_guard_check_the_games_arguments() {
+    FakeHit f;
+    f.run(fake_guard);
+    CHECK(f.result[0] == game::RESULT_BLOCKED && f.result[1] == 0x77);
+    CHECK(g_guard.calls == 1 && g_guard.self == f.self && g_guard.attack == f.attack && g_guard.source == 0x51515151);
+    CHECK(g_guard.dir[0] == 0xa0 && g_guard.dir[15] == 0xaf && g_guard.aligned);
+    CHECK(logged("  hit at 150 ms not parried: blocked by the guard"));
+}
+
+static void the_hook_leaves_another_characters_hit_alone() {
+    FakeHit f;
+    f.q(f.self + game::DMG_CHR) = f.chr + 0x800;
+    f.run(fake_guard);
+    CHECK(f.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+}
+
+static void the_hook_leaves_a_hit_alone_once_the_window_is_closed() {
+    FakeHit f;
+    f.w.open = false;
+    f.run(fake_guard);
+    CHECK(f.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+}
+
+static void the_hook_leaves_a_hit_alone_on_a_state_object_the_window_didnt_raise() {
+    FakeHit f;
+    f.w.state = f.state + 0x800;
+    f.run(fake_guard);
+    CHECK(f.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+}
+
+static void the_hook_leaves_a_hit_alone_while_the_games_own_parry_is_up_too() {
+    FakeHit f;
+    f.d(f.state + game::STATE_PARRY) = 2;
+    f.run(fake_guard);
+    CHECK(f.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+}
+
+static void the_hooks_forced_guard_blocks_only_a_hit_it_blocks() {
+    FakeHit a, b;
+    a.d(a.state + game::STATE_GUARD) = 0, a.d(a.guard + game::GUARD_FLAGS) = game::GUARD_FORCED;
+    a.run(fake_guard);
+    CHECK(a.result[0] == game::RESULT_BLOCKED && g_guard.calls == 0);
+    b.d(b.state + game::STATE_GUARD) = 0, b.d(b.guard + game::GUARD_FLAGS) = game::GUARD_FORCED;
+    b.mem[b.hit - (uint64_t)b.mem + game::HIT_UNFORCED] = 1;
+    b.run(fake_guard);
+    CHECK(b.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+}
+
+static void the_hook_asks_the_guard_check_only_about_an_attack_it_has() {
+    FakeHit a, b;
+    a.q(a.rec + game::REC_ATTACK) = 0;
+    a.run(fake_guard);
+    CHECK(a.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+    b.q(b.rec + game::REC_ATTACK) = 0;
+    b.d(b.state + game::STATE_GUARD) = 0, b.d(b.guard + game::GUARD_FLAGS) = game::GUARD_FORCED;
+    b.run(fake_guard);
+    CHECK(b.result[0] == game::RESULT_BLOCKED && g_guard.calls == 0);
+}
+
+static void the_hook_leaves_a_hit_alone_if_it_cant_read_the_hit() {
+    FakeHit f;
+    f.hit = 0x100;
+    f.run(fake_guard);
+    CHECK(f.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+    FakeHit g;
+    g.q(g.chr + game::CHR_GUARD) = 0;
+    g.run(fake_guard);
+    CHECK(g.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+}
+
 // ---- The build checks --------------------------------------------------------------------------------------------
 
-// a made-up image of the game's memory: the PE header's timestamp, and the code and vtable slot Guard Parry checks
+// a made-up image of the game's memory: the PE header's timestamp, and the code and vtable slots Guard Parry checks
 struct Image {
     uint8_t *base;
     size_t size = game::RVA_PLAYER_ACT_VT + 0x1000;
@@ -540,6 +725,11 @@ struct Image {
         memcpy(base + game::RVA_MAP, game::SIG_MAP, sizeof game::SIG_MAP);
         aim_call(game::RVA_MAP);
         slot() = (uint64_t)base + game::RVA_PLAYER_UPDATE;
+        memcpy(base + game::RVA_HIT_RESULT, game::SIG_HIT_ENTRY, sizeof game::SIG_HIT_ENTRY);
+        memcpy(base + game::RVA_HIT_CODE, game::SIG_HIT_CODE, sizeof game::SIG_HIT_CODE);
+        memcpy(base + game::RVA_GUARD_CHECK, game::SIG_GUARD_CHECK, sizeof game::SIG_GUARD_CHECK);
+        dmg_slot(game::SLOT_HIT_RESULT) = (uint64_t)base + game::RVA_HIT_RESULT;
+        dmg_slot(game::SLOT_GUARD_CHECK) = (uint64_t)base + game::RVA_GUARD_CHECK;
     }
     ~Image() { VirtualFree(base, 0, MEM_RELEASE); }
     void aim_call(uint32_t to) {
@@ -548,6 +738,7 @@ struct Image {
         memcpy(base + game::RVA_MAP_CALL + 1, &rel, 4);
     }
     uint64_t &slot() { return ((uint64_t *)(base + game::RVA_PLAYER_ACT_VT))[game::SLOT_PLAYER_UPDATE]; }
+    uint64_t &dmg_slot(int i) { return ((uint64_t *)(base + game::RVA_PLAYER_DMG_VT))[i]; }
 };
 
 static void the_checks_pass_on_a_made_up_image_of_the_game() {
@@ -559,6 +750,18 @@ static void the_checks_pass_on_a_made_up_image_of_the_game() {
 static void the_checks_fail_if_another_mod_hooked_the_update_slot() {
     Image img;
     img.slot() = 0x12345678;
+    CHECK(!game::matches(img.base));
+}
+
+static void the_checks_fail_if_another_mod_hooked_the_hit_check() {
+    Image img;
+    img.dmg_slot(game::SLOT_HIT_RESULT) = 0x12345678;
+    CHECK(!game::matches(img.base));
+}
+
+static void the_checks_fail_if_the_guard_check_slot_holds_another_function() {
+    Image img;
+    img.dmg_slot(game::SLOT_GUARD_CHECK) = 0x12345678;
     CHECK(!game::matches(img.base));
 }
 
@@ -574,6 +777,20 @@ static void the_checks_fail_if_the_hooked_code_differs() {
     b.base[game::RVA_MAP + 15] ^= 0xff;
     CHECK(!game::matches(a.base));
     CHECK(!game::matches(b.base));
+}
+
+static void the_checks_fail_if_the_hit_check_or_the_guard_check_differs() {
+    Image entry, blocked, guard_path, guard, guard_tail;
+    entry.base[game::RVA_HIT_RESULT] = 0xe9;                               // a jump to another mod's hook
+    blocked.base[game::RVA_HIT_CODE + 2] = 0x03;                           // "blocked" written as another result
+    guard_path.base[game::RVA_HIT_CODE + sizeof game::SIG_HIT_CODE - 4] ^= 0xff;
+    guard.base[game::RVA_GUARD_CHECK + 10] ^= 0xff;
+    guard_tail.base[game::RVA_GUARD_CHECK + sizeof game::SIG_GUARD_CHECK - 6] ^= 0xff;
+    CHECK(!game::matches(entry.base));
+    CHECK(!game::matches(blocked.base));
+    CHECK(!game::matches(guard_path.base));
+    CHECK(!game::matches(guard.base));
+    CHECK(!game::matches(guard_tail.base));
 }
 
 // the exe mapped as Windows maps it, at an address of its own: its headers and sections at their RVAs, and its base
@@ -679,7 +896,7 @@ static void the_dll_logs_its_settings_and_changes_nothing_in_another_program() {
     bool exists;
     const char *ini = "[main]\r\nparry_window=extended\r\nlock=0\r\nlog=2\r\n";
     CHECK(load_dll("settings", ini, log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "Guard Parry 1.0 for DS2 SotFS: game timestamp ") != nullptr);
+    CHECK(strstr(log, "Guard Parry 1.0.1 for DS2 SotFS: game timestamp ") != nullptr);
     CHECK(strstr(log, "parry_window=extended lock=0 log=2\n") != nullptr);
     CHECK(strstr(log, "not the supported game version (timestamp 6322ef1d); nothing changed\n") != nullptr);
 }
@@ -782,10 +999,27 @@ static const Case CASES[] = {
     CASE(a_new_character_forgets_the_window_and_the_lock),
     CASE(a_new_character_forgets_the_old_ones_input),
     CASE(a_new_character_forgets_a_pending_rise),
+    CASE(a_hit_in_the_window_is_blocked_once_the_guard_is_up_and_takes_it),
+    CASE(a_hit_in_the_window_before_the_guard_is_up_stays_a_hit),
+    CASE(a_hit_in_the_window_the_guard_doesnt_take_stays_a_hit),
+    CASE(the_forced_guard_blocks_a_hit_in_the_window_before_the_guard_is_up),
+    CASE(a_hit_with_the_games_own_parry_up_is_left_as_the_game_found_it),
+    CASE(a_parry_or_a_block_in_the_window_is_left_as_the_game_found_it),
+    CASE(the_hook_blocks_a_full_hit_in_the_window_and_gives_the_guard_check_the_games_arguments),
+    CASE(the_hook_leaves_another_characters_hit_alone),
+    CASE(the_hook_leaves_a_hit_alone_once_the_window_is_closed),
+    CASE(the_hook_leaves_a_hit_alone_on_a_state_object_the_window_didnt_raise),
+    CASE(the_hook_leaves_a_hit_alone_while_the_games_own_parry_is_up_too),
+    CASE(the_hooks_forced_guard_blocks_only_a_hit_it_blocks),
+    CASE(the_hook_asks_the_guard_check_only_about_an_attack_it_has),
+    CASE(the_hook_leaves_a_hit_alone_if_it_cant_read_the_hit),
     CASE(the_checks_pass_on_a_made_up_image_of_the_game),
     CASE(the_checks_fail_if_another_mod_hooked_the_update_slot),
+    CASE(the_checks_fail_if_another_mod_hooked_the_hit_check),
+    CASE(the_checks_fail_if_the_guard_check_slot_holds_another_function),
     CASE(the_checks_fail_if_the_mapping_call_goes_elsewhere),
     CASE(the_checks_fail_if_the_hooked_code_differs),
+    CASE(the_checks_fail_if_the_hit_check_or_the_guard_check_differs),
     CASE(the_checks_pass_on_the_real_game),
     CASE(the_dll_logs_its_settings_and_changes_nothing_in_another_program),
     CASE(the_shipped_settings_file_reads_as_the_defaults),
@@ -799,13 +1033,13 @@ int main() {
     int argc;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argc == 3 && !wcscmp(argv[1], L"--host")) return host(argv[2]);
-    static char names[64][96];
+    static char names[96][96];
     int named = 0;
     for (int i = 1; i < argc; i++) {
         if (!wcscmp(argv[i], L"--dll") && i + 1 < argc) g_dll = argv[++i];
         else if (!wcscmp(argv[i], L"--exe") && i + 1 < argc) g_exe = argv[++i];
         else if (!wcscmp(argv[i], L"--ini") && i + 1 < argc) g_ini = argv[++i];
-        else if (named < 64) snprintf(names[named++], sizeof names[0], "%ls", argv[i]);
+        else if (named < 96) snprintf(names[named++], sizeof names[0], "%ls", argv[i]);
     }
     modkit::log::Options o;
     o.level = 2;

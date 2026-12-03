@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-// guardparry.cpp: Guard Parry for Dark Souls II: Scholar of the First Sin: the DLL's start-up and its two hooks
+// guardparry.cpp: Guard Parry for Dark Souls II: Scholar of the First Sin: the DLL's start-up and its hooks
 //
 // two things, for the player's own character only, and only on the game build in game.hpp (on any other, nothing is
 // changed). no game files are replaced.
@@ -9,7 +9,9 @@
 //    already chosen the guard animation: its ID is the character's guard ID, which the game also splits into the
 //    guard-animation inputs GuardID_Category and GuardID_Number, and it names the raise animation that plays. the
 //    window is the game's own parry counter, raised on that frame for the raise animation's frames and lowered once
-//    they have passed in real time (rules.hpp).
+//    they have passed in real time (rules.hpp). while that counter is up, the game's hit check tries only the parry,
+//    so a full hit that met the parry only because of the window is given the game's own guard checks instead
+//    (hit.hpp, through PlayerDamageActionCtrl's hit check).
 //
 // 2. guard recovery (lock=1): for 533 ms after the player raises their guard, the action that raised it reads as held
 //    (the game's guard action, or the right hand's action for a shield in the right hand or held in both hands), so
@@ -24,6 +26,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include "game.hpp"
+#include "hit.hpp"
 #include "modkit/check.hpp"
 #include "modkit/hook.hpp"
 #include "modkit/ini.hpp"
@@ -36,12 +39,13 @@
 #include <stdint.h>
 #include <wchar.h>
 
-#define VERSION "1.0"
+#define VERSION "1.0.1"
 
 namespace {
 
 using PlayerUpdate = void (*)(void *self, float *dt);
 using MapInput = void (*)(void *mapped, void *device, void *config);
+using HitResult = void (*)(void *self, uint32_t *result, uint64_t a3, uint64_t a4, void *rec, void *hit);
 using DI8Create = HRESULT(WINAPI *)(HINSTANCE, DWORD, REFIID, LPVOID *, void *);
 
 HMODULE g_self;
@@ -50,6 +54,8 @@ uint64_t g_base;
 gp::Settings g_settings;
 PlayerUpdate o_player_update;
 MapInput o_map;
+HitResult o_hit_result;
+gp::GuardCheck g_guard_check;
 
 // the local player (game thread): the character, its rules state, and the state object whose parry counter the open
 // window raised
@@ -119,6 +125,14 @@ void h_player_update(void *self, float *dt) {
     gp::update(g_player, f, g_settings, c);
 }
 
+// the hit check, for each hit on a player character
+void h_hit_result(void *self, uint32_t *result, uint64_t a3, uint64_t a4, void *rec, void *hit) {
+    o_hit_result(self, result, a3, a4, rec, hit);
+    if (!g_local_chr || g_win_chr != g_local_chr) return;
+    gp::Window w = {g_win_chr, g_win_b8, g_player.win_open, g_player.win_start};
+    gp::fix_hit(self, result, rec, hit, w, now_us(), g_guard_check);
+}
+
 // the pad manipulator's one call to the mapping function: the local player's input, as the game will read it
 void h_map(void *mapped, void *device, void *config) {
     o_map(mapped, device, config);
@@ -182,10 +196,17 @@ DWORD WINAPI worker(LPVOID) {
         modkit::log::line(1, "couldn't hook the input mapping; nothing changed");
         return 0;
     }
-    // swapped only if it still holds the game's own function, so another mod's hook stays in place
+    // the hit check before the windows, which without it would turn some blocks into hits. both slots are swapped
+    // only if they still hold the game's own functions, so another mod's hook stays in place.
+    uint64_t *dmg = (uint64_t *)(base + game::RVA_PLAYER_DMG_VT);
+    o_hit_result = (HitResult)(void *)(base + game::RVA_HIT_RESULT);
+    g_guard_check = (gp::GuardCheck)(void *)(base + game::RVA_GUARD_CHECK);
+    bool hit_ok =
+        modkit::swap_slot(dmg + game::SLOT_HIT_RESULT, (const void *)h_hit_result, (const void *)o_hit_result);
+    if (!hit_ok) modkit::log::line(1, "couldn't hook the hit check");
     uint64_t *slot = (uint64_t *)(base + game::RVA_PLAYER_ACT_VT) + game::SLOT_PLAYER_UPDATE;
     o_player_update = (PlayerUpdate)(void *)(base + game::RVA_PLAYER_UPDATE);
-    bool ok = modkit::swap_slot(slot, (const void *)h_player_update, (const void *)o_player_update);
+    bool ok = hit_ok && modkit::swap_slot(slot, (const void *)h_player_update, (const void *)o_player_update);
     modkit::log::line(1, "parry window %s; guard recovery %s", ok ? "on" : "FAILED",
                       !ok ? "FAILED" : !g_settings.lock ? "off (lock=0)" : "on");
     return 0;
