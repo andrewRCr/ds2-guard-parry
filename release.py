@@ -5,13 +5,15 @@
 #
 #   release.py <x86_64-w64-mingw32-clang++> <out dir>
 #
-# the compiler is llvm-mingw 20261117 (UCRT). the DLL is built from src/ with the same flags as the tests
-# (tests/run.py) and checked by checksum against the build tested in game. the DLL links parts of the toolchain's
-# runtime statically, so THIRD-PARTY.md's notices are checked against the toolchain's own files.
+# the compiler is llvm-mingw 20261117 (UCRT). CHANGELOG.md's newest entry must be VERSION. the DLL is built from src/
+# with the same flags as the tests (tests/run.py) and checked by checksum against the build tested in game. the DLL
+# links parts of the toolchain's runtime statically, so THIRD-PARTY.md's notices are checked against the toolchain's
+# own files.
 #
 # out: <out>/DS2_GuardParry_<version>.zip, holding the mod folder DS2_GuardParry/ (DS2_GuardParry.dll, and
 # DS2_GuardParry.ini from the project), DS2_GuardParry_README.txt (README-release.txt), LICENSE.txt and
-# THIRD-PARTY.md. text files get Windows line endings. the archive is read back. standard library only.
+# THIRD-PARTY.md; CHANGELOG.md stays out. text files get Windows line endings. the archive is read back. standard
+# library only.
 
 import hashlib
 import os
@@ -27,9 +29,9 @@ sys.path.insert(0, os.path.join(HERE, 'tests'))
 from run import FLAGS, DLL_FLAGS    # noqa: E402  the tests' build flags, so the release is the tested build
 
 NAME = 'Guard Parry'
-VERSION = '1.0'
+VERSION = '1.0.1'
 FOLDER = 'DS2_GuardParry'
-DLL_SHA = '78165041acf56197'        # src/ at VERSION "1.0", llvm-mingw 20261117
+DLL_SHA = '7e52bee0e3740e7b'        # src/ at VERSION "1.0.1", llvm-mingw 20261117
 LOCAL_NOW = time.localtime()[:6]
 
 
@@ -63,6 +65,12 @@ def lines(text):
     return out
 
 
+def check_changelog():
+    """CHANGELOG.md's newest entry is the version being built"""
+    newest = re.search(r'^## (\S+) \(', read(os.path.join(HERE, 'CHANGELOG.md')), re.M)
+    assert newest and newest.group(1) == VERSION, f"CHANGELOG.md's newest entry isn't {VERSION}"
+
+
 def check_notices(cxx, third_party):
     """THIRD-PARTY.md's notices, its two text blocks, must be the toolchain's: MinGW-w64's and LLVM's legacy one"""
     toolchain = os.path.dirname(os.path.dirname(os.path.abspath(cxx)))
@@ -89,6 +97,7 @@ def main():
     if len(sys.argv) != 3:
         sys.exit('usage: release.py <x86_64-w64-mingw32-clang++> <out dir>')
     cxx, outdir = sys.argv[1:3]
+    check_changelog()
     os.makedirs(outdir, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         dll = build_dll(cxx, work)
