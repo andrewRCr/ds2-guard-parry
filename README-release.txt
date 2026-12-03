@@ -2,7 +2,8 @@
 
 The first frames of raising your guard are a parry window: block an attack you could parry just as your guard comes
 up and you parry it instead, as in the Guard Parry versions for Dark Souls III, Dark Souls Remastered and Elden Ring.
-Letting go of block early still gives the full window; attacking, rolling or a guard break ends it.
+An attack you can't parry is still blocked once your guard is up. Letting go of block early still gives the full
+window; attacking, rolling or a guard break ends it.
 
 Guard recovery: once you raise your guard, it stays up for 0.533 seconds (16 frames) even if you let go, so tapping
 block can no longer fish for parries. Attacking, rolling or anything else still takes over at once, as with the
@@ -68,8 +69,8 @@ COMPATIBILITY AND KNOWN ISSUES
   Engine's network block, with or without Guard Parry.
 
 TESTED
-With the Steam version on Windows and on SteamOS (Proton), with Mod Engine 0.1.16, with shields of all three sizes
-and two-handed weapons.
+1.0.1 with the Steam version on SteamOS (Proton) and Mod Engine 0.1.16, with a greatshield and a medium shield. 1.0
+on Windows and on SteamOS, with shields of all three sizes and two-handed weapons.
 
 CREDITS AND LICENSE
 Loaded by katalash's Mod Engine. SilkySouls2 (borgCode, MIT license) gave the starting points for finding the game's
