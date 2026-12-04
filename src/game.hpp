@@ -66,6 +66,9 @@ constexpr uint32_t ACT_GUARD = 0x2u;
 /// mapped action 0, the right hand's action: an attack, or the guard with a shield in the right hand or held in both
 /// hands (that guard never sets ACT_GUARD)
 constexpr uint32_t ACT_RIGHT = 0x1u;
+/// mapped actions 17-22, movement: the movement keys (forward, back, left, right), which the input mapping
+/// (FUN_140364e40) adds to the movement stick, and walk (held, and its toggle), which scales it to 0.3
+constexpr uint32_t ACT_MOVE = 0x7e0000u;
 
 /// the start of PlayerActionCtrl::Update
 constexpr uint8_t SIG_PLAYER_UPDATE[] = {0x40, 0x57, 0x48, 0x83, 0xec, 0x60, 0x80, 0xb9, 0xd0, 0x01, 0x00, 0x00,

@@ -209,6 +209,21 @@ static void another_action_lets_go_of_the_lock_and_closes_the_window() {
     CHECK(!t.p.win_open && t.c.value == 0 && logged("(another action pressed: 80)"));
 }
 
+static void a_movement_key_neither_lets_go_of_the_lock_nor_closes_the_window() {
+    Sim t;
+    t.press_and_raise();
+    t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    const uint32_t keys[] = {0x20000u, 0x40000u, 0x80000u, 0x100000u, 0x200000u, 0x400000u};
+    for (uint32_t key : keys) {
+        t.next();
+        gp::Mapped m = t.map(key, ACT_GUARD | key, 0);
+        CHECK(t.p.lock_on && m.held == (ACT_GUARD | key));
+        t.update(2);
+        CHECK(t.p.win_open && t.c.value == 1);
+    }
+    CHECK(!logged("another action"));
+}
+
 static void an_attack_after_letting_go_gets_the_release_so_the_guard_stays_down() {
     Sim t;
     t.press_and_raise();
@@ -967,6 +982,7 @@ static const Case CASES[] = {
     CASE(guard_recovery_hands_back_the_release_when_it_ends),
     CASE(a_second_press_while_forced_is_hidden),
     CASE(another_action_lets_go_of_the_lock_and_closes_the_window),
+    CASE(a_movement_key_neither_lets_go_of_the_lock_nor_closes_the_window),
     CASE(an_attack_after_letting_go_gets_the_release_so_the_guard_stays_down),
     CASE(a_guard_break_closes_the_window_and_ends_guard_recovery),
     CASE(a_stance_drop_with_guard_only_forced_is_taken_over),

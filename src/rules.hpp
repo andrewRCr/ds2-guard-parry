@@ -121,8 +121,12 @@ inline bool lock_start(Player &p, uint64_t at, uint32_t act, bool enabled) {
 }
 
 /// the actions pressed in one mapping other than `act`, the action that holds the guard. others pressed in the same
-/// mapping as `act` count as part of its press (a binding that sets two bits).
-inline uint32_t others(uint32_t pressed, uint32_t act) { return pressed & act ? 0 : pressed & ~act; }
+/// mapping as `act` count as part of its press (a binding that sets two bits). movement isn't another action: on
+/// keys, each step is a press, where a stick sets none.
+inline uint32_t others(uint32_t pressed, uint32_t act) {
+    pressed &= ~game::ACT_MOVE;
+    return pressed & act ? 0 : pressed & ~act;
+}
 
 /// one input mapping of the local player, called after the game maps the frame's input and before anything reads it.
 /// notes what the player pressed and held. while guard recovery runs, the action that raised the guard (guard, or the
