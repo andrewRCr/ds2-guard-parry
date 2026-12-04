@@ -6,9 +6,13 @@ An attack you can't parry is still blocked once your guard is up. Letting go of 
 window; attacking, rolling or a guard break ends it.
 
 Guard recovery: once you raise your guard, it stays up for 0.533 seconds (16 frames) even if you let go, so tapping
-block can no longer fish for parries. Attacking, rolling or anything else still takes over at once, as with the
-button held. Works on controller and keyboard, with any key binding, and with a shield in either hand or held in
-both hands.
+block can no longer fish for parries. Attacking, rolling or anything else but moving still takes over at once, as
+with the button held. Works on controller and keyboard, with any key binding, and with a shield in either hand or
+held in both hands.
+
+Plus and Minus (mode in the settings file, off by default), as in Guard Parry Plus and Minus for Dark Souls III and
+Dark Souls Remastered: with mode=plus, a hit you block in the parry window costs no stamina, none of its physical
+damage and a quarter of its elemental damage. mode=minus gives the same blocks, but the window doesn't parry.
 
 A single DLL: it replaces no game files. For offline play only.
 
@@ -37,7 +41,9 @@ Delete the {folder} folder and the chainDInput8DLLPath line, or remove Mod Engin
 SETTINGS ({folder}.ini, beside the DLL; read when the game starts)
 - parry_window=standard or extended: the window lengths below.
 - lock=0 turns guard recovery off.
-- log=2 also logs every parry window and guard recovery, for reporting problems; log=0 writes no log.
+- mode=plus or minus: Plus or Minus (PLUS AND MINUS, below). standard, the default, is neither.
+- log=2 also logs every parry window, guard recovery and hit in a window, for reporting problems; log=0 writes no
+  log.
 
 PARRY WINDOWS
 In frames at 30 FPS from the first frame of the raise (6 frames = 0.2 seconds). With parry_window=standard, the
@@ -58,6 +64,14 @@ game's data, these are:
 - 5: Drakekeeper's Warpick, Archdrake Mace and Bewitched Alonne Sword guard like spears and halberds.
 - 4: Gyrm Axe and Butcher's Knife guard like greataxes and great hammers.
 
+PLUS AND MINUS
+With mode=plus, the parry window also guards. An attack in it that isn't parried, and that your guard would block, is
+blocked from the raise's first frame (the game's own guard takes hits from 4 or 5 frames into the raise). A hit blocked
+in the window takes no stamina, none of its physical damage and a quarter of its elemental damage, so it can't break
+your guard. With mode=minus, the window does the same but doesn't parry. The effects last as long as the window, so
+they follow parry_window, and a raise with no window (a greatshield with parry_window=standard) gets none. Unlike the
+Dark Souls III and Remastered versions, no status icon shows for the window.
+
 COMPATIBILITY AND KNOWN ISSUES
 - Guard Parry replaces no game files, so animation, regulation, param and visual mods don't conflict with it. A mod
   that adds a new guard-raise animation gets no parry window on it (guard recovery still applies).
@@ -69,8 +83,7 @@ COMPATIBILITY AND KNOWN ISSUES
   Engine's network block, with or without Guard Parry.
 
 TESTED
-1.0.1 with the Steam version on SteamOS (Proton) and Mod Engine 0.1.16, with a greatshield and a medium shield. 1.0
-on Windows and on SteamOS, with shields of all three sizes and two-handed weapons.
+1.1 with the Steam version on Windows and on SteamOS (Proton), with Mod Engine 0.1.16.
 
 CREDITS AND LICENSE
 Loaded by katalash's Mod Engine. SilkySouls2 (borgCode, MIT license) gave the starting points for finding the game's

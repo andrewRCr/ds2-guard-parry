@@ -7,8 +7,12 @@ by Mod Engine that replaces no game files. For offline play.
   your guard comes up and you parry it instead. An attack you can't parry is still blocked once your guard is up.
   Letting go of block early still gives the full window; attacking, rolling or a guard break ends it.
 - **Guard recovery.** Once you raise your guard, it stays up for 0.533 seconds even if you let go, so tapping block can
-  no longer fish for parries; attacking, rolling or anything else still takes over at once. It works on controller and
-  keyboard, with any key binding, and with a shield in either hand or held in both hands.
+  no longer fish for parries; attacking, rolling or anything else but moving still takes over at once. It works on
+  controller and keyboard, with any key binding, and with a shield in either hand or held in both hands.
+- **Plus and Minus** (`mode`, off by default), as in Guard Parry Plus and Minus for DS3 and DSR. With `mode=plus`, a
+  hit you block in the parry window costs no stamina, none of its physical damage and a quarter of its elemental
+  damage. `mode=minus` gives the same blocks, but the window doesn't parry. Either way, a hit in the window that your
+  guard would block is blocked from the raise's first frame, before the game's own guard is up.
 
 ## Requirements
 
@@ -19,7 +23,7 @@ by Mod Engine that replaces no game files. For offline play.
 
 ## Install and remove
 
-From the release zip, `DS2_GuardParry_1.0.1.zip`:
+From the release zip, `DS2_GuardParry_1.1.zip`:
 
 1. Install Mod Engine: put its `dinput8.dll` and `modengine.ini` in the game's `Game` folder, beside
    `DarkSoulsII.exe`.
@@ -47,7 +51,8 @@ To remove it, delete the `DS2_GuardParry` folder and the `chainDInput8DLLPath` l
 | --- | --- | --- |
 | `parry_window` | standard | `standard`: by shield or weapon class, below; `extended`: 7 frames (0.233 s) for every raise, greatshields included |
 | `lock` | 1 | 1 = guard recovery: your guard stays up for 533 ms (16 frames at 30 fps) after you raise it; 0 = the game's own behaviour |
-| `log` | 1 | `DS2_GuardParry.log` beside the DLL, rewritten at each launch: 0 = none; 1 = start-up and problems; 2 = also every parry window and guard recovery |
+| `mode` | standard | `standard`: the parry window only; `plus`: a hit blocked in the window also takes no stamina, none of its physical damage and a quarter of each element's, and the window blocks from the raise's first frame, where the game's own guard takes hits from 4 or 5 frames in; `minus`: the same, but the window doesn't parry. The effects last as long as the window, so a raise with no window (a greatshield with `parry_window=standard`) gets none |
+| `log` | 1 | `DS2_GuardParry.log` beside the DLL, rewritten at each launch: 0 = none; 1 = start-up and problems; 2 = also every parry window, guard recovery and hit in a window that isn't parried |
 
 Standard windows, in frames at 30 fps from the first frame of the raise (6 frames = 0.2 s):
 
@@ -72,8 +77,7 @@ A few weapons guard with another class's moveset and get that class's window; `R
 
 ## Tested
 
-1.0.1 was tested with the Steam version on SteamOS (Proton) and Mod Engine 0.1.16, with a greatshield and a medium
-shield. 1.0 was tested on Windows and on SteamOS, with shields of all three sizes and two-handed weapons.
+1.1 was tested with the Steam version on Windows and on SteamOS (Proton), with Mod Engine 0.1.16.
 
 ## Build
 
@@ -83,8 +87,8 @@ With llvm-mingw 20261117 (UCRT, `x86_64-w64-mingw32-clang++`), and Wine on Linux
     python3 release.py <x86_64-w64-mingw32-clang++> <out dir>
 
 The first builds `DS2_GuardParry.dll` into `build/` and runs the tests; `--exe` adds the check against the game's own
-exe. The second builds the release zip, `DS2_GuardParry_1.0.1.zip`, and checks the DLL against the build tested in
-game (1.0.1: sha256 `7e52bee0e3740e7b…`) and the notices in `THIRD-PARTY.md` against the toolchain's own files.
+exe. The second builds the release zip, `DS2_GuardParry_1.1.zip`, and checks the DLL against the build tested in
+game (1.1: sha256 `fe366976edfe2171…`) and the notices in `THIRD-PARTY.md` against the toolchain's own files.
 
 CI (`.github/workflows/ci.yml`) does both at every push: the tests on Windows, without `--exe`, and the release build
 on Linux with the same llvm-mingw, which fails unless the DLL matches.
