@@ -29,9 +29,9 @@ sys.path.insert(0, os.path.join(HERE, 'tests'))
 from run import FLAGS, DLL_FLAGS    # noqa: E402  the tests' build flags, so the release is the tested build
 
 NAME = 'Guard Parry'
-VERSION = '1.0.1'
+VERSION = '1.1'
 FOLDER = 'DS2_GuardParry'
-DLL_SHA = '7e52bee0e3740e7b'        # src/ at VERSION "1.0.1", llvm-mingw 20261117
+DLL_SHA = 'fe366976edfe2171'        # src/ at VERSION "1.1", llvm-mingw 20261117
 LOCAL_NOW = time.localtime()[:6]
 
 
