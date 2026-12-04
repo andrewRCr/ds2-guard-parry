@@ -9,12 +9,17 @@
 // check. so a full hit that met the parry only because of Guard Parry's window is given that answer instead: blocked
 // if the guard takes it, else a hit, as before the guard is up. any read that fails leaves the hit as the game found
 // it.
+//
+// with mode=plus and minus the window is a guard of its own as well: a full hit in it that the guard check takes is
+// blocked before the game's guard is up too (with minus, which raises no parry counter, any full hit in the window).
+// what a blocked hit then takes off the player is effects.hpp's.
 
 #pragma once
 
 #include "game.hpp"
 #include "modkit/log.hpp"
 #include "modkit/mem.hpp"
+#include "rules.hpp"
 
 #include <stdint.h>
 
@@ -23,22 +28,25 @@ namespace gp {
 /// a hit on the local player that the game's hit check found, and what it saw then
 struct Hit {
     uint32_t result;   ///< the game's result (game::RESULT_HIT, RESULT_BLOCKED, 5 for a parry, and others)
-    bool ours;         ///< the parry counter is up only because of Guard Parry's window
+    bool ours;         ///< the parry counter is up only because of Guard Parry's window (with minus: is down)
     bool forced;       ///< the guard's forced flag is set and the hit is one it blocks
     bool guard_up;     ///< the game's guard counter is up
     uint64_t into;     ///< how long the window has been open, for the log
+    Mode mode;         ///< the window's mode
 };
 
 /// what a hit inside the window comes to: a full hit that met the parry only because of the window gets what the game
-/// gives it with the parry counter down
-/// @param guard_takes the game's guard check for this hit, called only once the guard is up and not forced
+/// gives it with the parry counter down; with plus and minus, the window guards as if the game's guard were up
+/// @param guard_takes the game's guard check for this hit, called only when not forced, and with mode=standard only once
+///                    the guard is up
 /// @return the result to give the hit
 template <class GuardTakes>
 inline uint32_t window_hit(const Hit &h, GuardTakes guard_takes) {
     if (h.result != game::RESULT_HIT || !h.ours) return h.result;
     unsigned long long ms = h.into / 1000;
-    if (h.forced || (h.guard_up && guard_takes())) {
-        modkit::log::line(2, "  hit at %llu ms not parried: blocked by the guard", ms);
+    if (h.forced || ((h.guard_up || h.mode != Mode::standard) && guard_takes())) {
+        modkit::log::line(2, "  hit at %llu ms not parried: blocked by the %s", ms,
+                          h.forced || h.guard_up ? "guard" : "window, before the guard is up");
         return game::RESULT_BLOCKED;
     }
     modkit::log::line(2, "  hit at %llu ms not parried: %s", ms,
@@ -52,6 +60,7 @@ struct Window {
     uint64_t state;  ///< the state object whose parry counter it raised
     bool open;       ///< it is open
     uint64_t start;  ///< when it opened
+    Mode mode;       ///< the mode it opened in: with minus it raised no parry counter
 };
 
 /// the game's guard check (FUN_140139eb0): (damage controller, attack, the hit's source, a 16-byte-aligned copy of the
@@ -87,10 +96,12 @@ inline void fix_hit(void *self, uint32_t *result, const void *rec, const void *h
         return;
     Hit x;
     x.result = *result;
-    x.ours = parry == 1;  // above 1, the game is parrying too, and its parry keeps its own rules
+    // above 1 (or above 0 with minus), the game is parrying too, and its parry keeps its own rules
+    x.ours = parry == (w.mode == Mode::minus ? 0u : 1u);
     x.forced = (flags & game::GUARD_FORCED) && !unforced;
     x.guard_up = up != 0;
     x.into = now - w.start;
+    x.mode = w.mode;
     // the forced flag blocks without the attack; the guard check reads it, so it is asked only about a real one
     *result = window_hit(x, [&] { return attack && guard(self, attack, source, dir); });
 }

@@ -19,12 +19,18 @@
 //    the key config (controller and keyboard alike, any binding), the moment the pad manipulator maps the frame's
 //    input, so all the game's input handling that frame sees it.
 //
+// 3. mode=plus and minus. the window also guards: a hit in it that the guard check takes is blocked even before the
+//    game's guard is up (hit.hpp), and a blocked hit takes none of its physical damage, a quarter of its elemental
+//    damage and no stamina (effects.hpp, through PlayerDamageActionCtrl's damage record). minus raises no parry counter,
+//    so the window doesn't parry.
+//
 // Mod Engine loads it through its chainDInput8DLLPath setting, so it is also a dinput8 proxy: DirectInput8Create
 // forwards to the system dinput8.dll. its settings and log are DS2_GuardParry.ini and DS2_GuardParry.log beside it,
 // whatever the DLL itself is called. game memory is read through modkit::read, so a bad pointer fails the read instead
 // of the game.
 
 #define WIN32_LEAN_AND_MEAN
+#include "effects.hpp"
 #include "game.hpp"
 #include "hit.hpp"
 #include "modkit/check.hpp"
@@ -39,13 +45,14 @@
 #include <stdint.h>
 #include <wchar.h>
 
-#define VERSION "1.0.1"
+#define VERSION "1.1"
 
 namespace {
 
 using PlayerUpdate = void (*)(void *self, float *dt);
 using MapInput = void (*)(void *mapped, void *device, void *config);
 using HitResult = void (*)(void *self, uint32_t *result, uint64_t a3, uint64_t a4, void *rec, void *hit);
+using Damage = uint64_t (*)(void *self, uint8_t *res, void *ctx, uint64_t a4, void *react, void *numbers);
 using DI8Create = HRESULT(WINAPI *)(HINSTANCE, DWORD, REFIID, LPVOID *, void *);
 
 HMODULE g_self;
@@ -55,6 +62,7 @@ gp::Settings g_settings;
 PlayerUpdate o_player_update;
 MapInput o_map;
 HitResult o_hit_result;
+Damage o_damage;
 gp::GuardCheck g_guard_check;
 
 // the local player (game thread): the character, its rules state, and the state object whose parry counter the open
@@ -87,11 +95,15 @@ void write32(uint64_t a, uint32_t v) { *(volatile uint32_t *)a = v; }
 struct Counter {
     uint64_t chr, b8;  // this update's character and its state object
 
+    bool mark() {
+        g_win_chr = chr, g_win_b8 = b8;
+        return chr && b8;
+    }
+
     bool raise(uint32_t &before, uint32_t &after) {
         if (!modkit::read((const void *)(b8 + game::STATE_PARRY), &before)) return false;
         write32(b8 + game::STATE_PARRY, before + 1);
         after = rdw(b8 + game::STATE_PARRY);
-        g_win_chr = chr, g_win_b8 = b8;
         return true;
     }
 
@@ -129,8 +141,18 @@ void h_player_update(void *self, float *dt) {
 void h_hit_result(void *self, uint32_t *result, uint64_t a3, uint64_t a4, void *rec, void *hit) {
     o_hit_result(self, result, a3, a4, rec, hit);
     if (!g_local_chr || g_win_chr != g_local_chr) return;
-    gp::Window w = {g_win_chr, g_win_b8, g_player.win_open, g_player.win_start};
+    gp::Window w = {g_win_chr, g_win_b8, g_player.win_open, g_player.win_start, g_settings.mode};
     gp::fix_hit(self, result, rec, hit, w, now_us(), g_guard_check);
+}
+
+// the damage record, for each hit on a player character (mode=plus and minus only)
+uint64_t h_damage(void *self, uint8_t *res, void *ctx, uint64_t a4, void *react, void *numbers) {
+    uint64_t r = o_damage(self, res, ctx, a4, react, numbers);
+    if (g_local_chr && g_win_chr == g_local_chr) {
+        gp::Window w = {g_win_chr, g_win_b8, g_player.win_open, g_player.win_start, g_settings.mode};
+        gp::soften(self, res, ctx, react, w, now_us());
+    }
+    return r;
 }
 
 // the pad manipulator's one call to the mapping function: the local player's input, as the game will read it
@@ -158,12 +180,18 @@ DWORD WINAPI worker(LPVOID) {
     wchar_t dir[1024], path[1100], win[32] = L"";
     bool found = modkit::ini::module_dir(g_self, dir, 1024);
     _snwprintf(path, 1100, L"%lsDS2_GuardParry.ini", dir);
-    int window = 0, level = 1;  // level 1: start-up and problems; 2: also every window and lock
+    int window = 0, mode = 0, level = 1;  // level 1: start-up and problems; 2: also every window and lock
+    wchar_t mode_in[32] = L"";
+    static const char *const MODES[] = {"standard", "plus", "minus"};
     if (found) {
         static const wchar_t *const WINDOWS[] = {L"standard", L"extended"};
+        static const wchar_t *const MODE_NAMES[] = {L"standard", L"plus", L"minus"};
         window = modkit::ini::get_choice(path, L"main", L"parry_window", WINDOWS, 2, -1);
         GetPrivateProfileStringW(L"main", L"parry_window", L"\x01", win, 32, path);  // \x01: no parry_window= line
         g_settings.extended = window == 1;
+        mode = modkit::ini::get_choice(path, L"main", L"mode", MODE_NAMES, 3, -1);
+        GetPrivateProfileStringW(L"main", L"mode", L"\x01", mode_in, 32, path);
+        g_settings.mode = mode > 0 ? (gp::Mode)mode : gp::Mode::standard;
         g_settings.lock = modkit::ini::get_int(path, L"main", L"lock", 1) != 0;
         level = modkit::ini::get_int(path, L"main", L"log", 1);
     }
@@ -176,16 +204,20 @@ DWORD WINAPI worker(LPVOID) {
     uint8_t *base = (uint8_t *)GetModuleHandleW(nullptr);
     g_base = (uint64_t)base;
     uint32_t ts = modkit::pe_timestamp(base);
-    modkit::log::line(1, "Guard Parry %s for DS2 SotFS: game timestamp %08x, parry_window=%s lock=%d log=%d", VERSION,
-                      ts, g_settings.extended ? "extended" : "standard", g_settings.lock, level);
+    modkit::log::line(1, "Guard Parry %s for DS2 SotFS: game timestamp %08x, parry_window=%s lock=%d mode=%s log=%d",
+                      VERSION, ts, g_settings.extended ? "extended" : "standard", g_settings.lock,
+                      MODES[(int)g_settings.mode], level);
     if (window < 0 && win[0] != 1)
         modkit::log::line(1, "parry_window=%ls isn't standard or extended; using standard", win);
+    if (mode < 0 && mode_in[0] != 1)
+        modkit::log::line(1, "mode=%ls isn't standard, plus or minus; using standard", mode_in);
     if (ts != game::EXPECT_TIMESTAMP) {
         modkit::log::line(1, "not the supported game version (timestamp %08x); nothing changed",
                           game::EXPECT_TIMESTAMP);
         return 0;
     }
-    if (!game::matches(base)) {
+    bool effects = g_settings.mode != gp::Mode::standard;
+    if (!game::matches(base) || (effects && !game::damage_matches(base))) {
         modkit::log::line(1, "game code differs from the supported version; nothing changed");
         return 0;
     }
@@ -204,6 +236,11 @@ DWORD WINAPI worker(LPVOID) {
     bool hit_ok =
         modkit::swap_slot(dmg + game::SLOT_HIT_RESULT, (const void *)h_hit_result, (const void *)o_hit_result);
     if (!hit_ok) modkit::log::line(1, "couldn't hook the hit check");
+    if (hit_ok && effects) {
+        o_damage = (Damage)(void *)(base + game::RVA_DAMAGE);
+        hit_ok = modkit::swap_slot(dmg + game::SLOT_DAMAGE, (const void *)h_damage, (const void *)o_damage);
+        if (!hit_ok) modkit::log::line(1, "couldn't hook the damage record");
+    }
     uint64_t *slot = (uint64_t *)(base + game::RVA_PLAYER_ACT_VT) + game::SLOT_PLAYER_UPDATE;
     o_player_update = (PlayerUpdate)(void *)(base + game::RVA_PLAYER_UPDATE);
     bool ok = hit_ok && modkit::swap_slot(slot, (const void *)h_player_update, (const void *)o_player_update);

@@ -12,6 +12,7 @@
 // game, it must log its settings and change nothing. runs every case, or only the ones named; exit status 0 if all
 // pass.
 
+#include "../src/effects.hpp"
 #include "../src/game.hpp"
 #include "../src/hit.hpp"
 #include "../src/rules.hpp"
@@ -62,7 +63,8 @@ struct FakeCounter {
     uint32_t value = 0;
     bool readable = true;   // raise can read the counter
     bool lowerable = true;  // lower finds the same state object and can read the counter
-    int raised = 0, lowered = 0;
+    int marked = 0, raised = 0, lowered = 0;
+    bool mark() { return marked++, true; }
     bool raise(uint32_t &before, uint32_t &after) {
         if (!readable) return false;
         before = value++, after = value, raised++;
@@ -552,6 +554,35 @@ static gp::Hit window_hit(bool guard_up) {
     return h;
 }
 
+// ---- Plus and minus: the window ------------------------------------------------------------------------------------
+
+static void plus_raises_and_lowers_the_parry_counter_as_normal_does() {
+    Sim t;
+    t.s.mode = gp::Mode::plus;
+    t.press_and_raise();
+    CHECK(t.p.win_open && t.p.win_raised && t.c.value == 1 && t.c.marked == 1);
+    for (int i = 0; i < 10; i++) t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    CHECK(!t.p.win_open && t.c.value == 0 && t.c.lowered == 1);
+}
+
+static void minus_opens_and_closes_its_window_without_the_parry_counter() {
+    Sim t;
+    t.s.mode = gp::Mode::minus;
+    t.press_and_raise();
+    CHECK(t.p.win_open && !t.p.win_raised && t.c.value == 0 && t.c.raised == 0 && t.c.marked == 1);
+    CHECK(logged("window open, 4 frames (45320010), no parry (mode=minus)"));
+    for (int i = 0; i < 10; i++) t.next(), t.map(0, ACT_GUARD, 0), t.update(2);
+    CHECK(!t.p.win_open && t.c.lowered == 0);
+    CHECK(logged("window closed at ") && !logged("parry counter"));
+}
+
+static void minus_still_opens_no_window_for_a_greatshield_in_standard() {
+    Sim t;
+    t.s.mode = gp::Mode::minus;
+    t.press_and_raise(46320010);
+    CHECK(!t.p.win_open && t.c.marked == 0);
+}
+
 // the game's guard check, standing in: what it answers, and how often it was asked
 struct FakeGuard {
     bool takes = true;
@@ -626,7 +657,7 @@ struct FakeHit {
         d(state + game::STATE_PARRY) = 1, d(state + game::STATE_GUARD) = 1;
         q(rec + game::REC_ATTACK) = attack, q(hit + game::HIT_SOURCE) = 0x51515151;
         for (int i = 0; i < 16; i++) mem[hit - b + game::HIT_DIR + i] = (uint8_t)(0xa0 + i);
-        w = {chr, state, true, 10000000};
+        w = {chr, state, true, 10000000, gp::Mode::standard};
     }
     ~FakeHit() { VirtualFree(mem, 0, MEM_RELEASE); }
     uint64_t &q(uint64_t a) { return *(uint64_t *)a; }
@@ -726,6 +757,113 @@ static void the_hook_leaves_a_hit_alone_if_it_cant_read_the_hit() {
     CHECK(g.result[0] == game::RESULT_HIT && g_guard.calls == 0);
 }
 
+// ---- Plus and minus: the hit check ---------------------------------------------------------------------------------
+
+static void plus_blocks_a_hit_in_the_window_before_the_guard_is_up_if_the_guard_takes_it() {
+    FakeGuard g;
+    gp::Hit h = window_hit(false);
+    h.mode = gp::Mode::plus;
+    CHECK(gp::window_hit(h, [&] { return g(); }) == game::RESULT_BLOCKED);
+    CHECK(g.asked == 1);
+    CHECK(logged("  hit at 150 ms not parried: blocked by the window, before the guard is up"));
+}
+
+static void plus_leaves_a_hit_the_guard_doesnt_take_a_hit() {
+    FakeGuard g;
+    g.takes = false;
+    gp::Hit h = window_hit(false);
+    h.mode = gp::Mode::plus;
+    CHECK(gp::window_hit(h, [&] { return g(); }) == game::RESULT_HIT);
+    CHECK(g.asked == 1);
+}
+
+static void minus_hook_blocks_a_full_hit_with_the_parry_counter_down() {
+    FakeHit f;
+    f.d(f.state + game::STATE_PARRY) = 0, f.d(f.state + game::STATE_GUARD) = 0;
+    f.w.mode = gp::Mode::minus;
+    f.run(fake_guard);
+    CHECK(f.result[0] == game::RESULT_BLOCKED && g_guard.calls == 1);
+}
+
+static void minus_hook_leaves_a_hit_alone_while_the_games_own_parry_is_up() {
+    FakeHit f;
+    f.w.mode = gp::Mode::minus;  // the counter is 1: the game's own parry, since minus raised none
+    f.run(fake_guard);
+    CHECK(f.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+}
+
+static void normal_hook_still_needs_the_guard_up() {
+    FakeHit f;
+    f.d(f.state + game::STATE_GUARD) = 0;
+    f.run(fake_guard);
+    CHECK(f.result[0] == game::RESULT_HIT && g_guard.calls == 0);
+}
+
+// ---- Plus and minus: the damage --------------------------------------------------------------------------------------
+
+static void window_hp_takes_no_physical_and_a_quarter_of_each_element() {
+    float d[6] = {60, 40, 0, 0, 0, 0};
+    CHECK(gp::window_hp(d, 100) == 10);
+    float e[6] = {0, 10, 10, 10, 10, 0};
+    CHECK(gp::window_hp(e, 80) == 20);  // the game's own multiplier (2 here) carries over
+    float p[6] = {50, 0, 0, 0, 0, 0};
+    CHECK(gp::window_hp(p, 50) == 0);
+}
+
+static void window_hp_keeps_the_fixed_part() {
+    float d[6] = {50, 0, 0, 0, 0, 7};
+    CHECK(gp::window_hp(d, 57) == 7);
+}
+
+static void window_hp_leaves_a_total_it_cant_split() {
+    float none[6] = {0, 0, 0, 0, 0, 0};
+    CHECK(gp::window_hp(none, 12) == 12);
+    float only_fixed[6] = {10, 0, 0, 0, 0, 30};
+    CHECK(gp::window_hp(only_fixed, 30) == 30);
+}
+
+// a damage record for a blocked hit 150 ms into a plus window: 60 physical and 40 of one element, total 100,
+// stamina damage 96.75
+struct FakeDamage : FakeHit {
+    uint64_t res, ctx, react, data;
+    FakeDamage() {
+        uint64_t b = (uint64_t)mem;
+        res = b + 0x7000, ctx = b + 0x7400, react = b + 0x7800, data = b + 0x7c00;
+        float types[6] = {60, 40, 0, 0, 0, 0};
+        memcpy((void *)(res + game::RES_TYPES), types, sizeof types);
+        *(int32_t *)(res + game::RES_HP) = 100, *(float *)(res + game::RES_STAMINA) = 96.75f;
+        q(ctx + game::CTX_ATTACK) = data, d(react + game::REACT_RESULT) = game::RESULT_BLOCKED;
+        w.mode = gp::Mode::plus;
+    }
+    bool soften() {
+        return gp::soften((void *)self, (uint8_t *)res, (const void *)ctx, (const void *)react, w, 10150000);
+    }
+    int32_t hp() { return *(int32_t *)(res + game::RES_HP); }
+    float stamina() { return *(float *)(res + game::RES_STAMINA); }
+};
+
+static void soften_takes_the_physical_and_the_stamina_off_a_blocked_hit_in_the_window() {
+    FakeDamage f;
+    CHECK(f.soften() && f.hp() == 10 && f.stamina() == 0.0f);
+    CHECK(logged("  blocked at 150 ms in the window: HP damage 100 > 10, stamina damage 96 > 0"));
+    FakeDamage m;
+    m.w.mode = gp::Mode::minus;
+    CHECK(m.soften() && m.hp() == 10);
+}
+
+static void soften_leaves_a_hit_that_isnt_a_block_in_a_plus_or_minus_window() {
+    FakeDamage hit, standard, closed, other, state, kill, unreadable;
+    hit.d(hit.react + game::REACT_RESULT) = game::RESULT_HIT;
+    standard.w.mode = gp::Mode::standard;
+    closed.w.open = false;
+    other.q(other.self + game::DMG_CHR) = other.chr + 0x800;
+    state.w.state = state.state + 0x800;
+    kill.mem[kill.data - (uint64_t)kill.mem + game::ATTACK_KILL] = 1;
+    unreadable.q(unreadable.ctx + game::CTX_ATTACK) = 0x100;
+    FakeDamage *all[] = {&hit, &standard, &closed, &other, &state, &kill, &unreadable};
+    for (FakeDamage *f : all) CHECK(!f->soften() && f->hp() == 100 && f->stamina() == 96.75f);
+}
+
 // ---- The build checks --------------------------------------------------------------------------------------------
 
 // a made-up image of the game's memory: the PE header's timestamp, and the code and vtable slots Guard Parry checks
@@ -808,6 +946,24 @@ static void the_checks_fail_if_the_hit_check_or_the_guard_check_differs() {
     CHECK(!game::matches(guard_tail.base));
 }
 
+static void the_damage_checks_pass_on_a_made_up_image_and_fail_if_it_differs() {
+    Image ok, hooked, entry, hp, stamina;
+    Image *all[] = {&ok, &hooked, &entry, &hp, &stamina};
+    for (Image *i : all) {
+        memcpy(i->base + game::RVA_DAMAGE, game::SIG_DAMAGE_ENTRY, sizeof game::SIG_DAMAGE_ENTRY);
+        memcpy(i->base + game::RVA_DAMAGE_HP, game::SIG_DAMAGE_HP, sizeof game::SIG_DAMAGE_HP);
+        memcpy(i->base + game::RVA_DAMAGE_STAMINA, game::SIG_DAMAGE_STAMINA, sizeof game::SIG_DAMAGE_STAMINA);
+        i->dmg_slot(game::SLOT_DAMAGE) = (uint64_t)i->base + game::RVA_DAMAGE;
+    }
+    hooked.dmg_slot(game::SLOT_DAMAGE) = 0x12345678;
+    entry.base[game::RVA_DAMAGE] = 0xe9;
+    hp.base[game::RVA_DAMAGE_HP + sizeof game::SIG_DAMAGE_HP - 1] = 0x38;  // the total stored elsewhere
+    stamina.base[game::RVA_DAMAGE_STAMINA + sizeof game::SIG_DAMAGE_STAMINA - 1] = 0x3c;
+    CHECK(game::damage_matches(ok.base));
+    CHECK(!game::damage_matches(hooked.base) && !game::damage_matches(entry.base));
+    CHECK(!game::damage_matches(hp.base) && !game::damage_matches(stamina.base));
+}
+
 // the exe mapped as Windows maps it, at an address of its own: its headers and sections at their RVAs, and its base
 // relocations applied, so a pointer in its data (the vtable slot) holds the address it would at run time
 static uint8_t *map_exe(const wchar_t *path, size_t *size) {
@@ -848,6 +1004,7 @@ static void the_checks_pass_on_the_real_game() {
     if (!img) return;
     CHECK(modkit::pe_timestamp(img) == game::EXPECT_TIMESTAMP);
     CHECK(game::matches(img));
+    CHECK(game::damage_matches(img));
     VirtualFree(img, 0, MEM_RELEASE);
 }
 
@@ -911,8 +1068,8 @@ static void the_dll_logs_its_settings_and_changes_nothing_in_another_program() {
     bool exists;
     const char *ini = "[main]\r\nparry_window=extended\r\nlock=0\r\nlog=2\r\n";
     CHECK(load_dll("settings", ini, log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "Guard Parry 1.0.1 for DS2 SotFS: game timestamp ") != nullptr);
-    CHECK(strstr(log, "parry_window=extended lock=0 log=2\n") != nullptr);
+    CHECK(strstr(log, "Guard Parry 1.1 for DS2 SotFS: game timestamp ") != nullptr);
+    CHECK(strstr(log, "parry_window=extended lock=0 mode=standard log=2\n") != nullptr);
     CHECK(strstr(log, "not the supported game version (timestamp 6322ef1d); nothing changed\n") != nullptr);
 }
 
@@ -928,15 +1085,15 @@ static void the_shipped_settings_file_reads_as_the_defaults() {
     char log[4096];
     bool exists;
     CHECK(load_dll("shipped", ini, log, sizeof log, &exists) == 0 && exists);
-    CHECK(strstr(log, "parry_window=standard lock=1 log=1\n") != nullptr);
-    CHECK(strstr(log, "isn't standard or extended") == nullptr);
+    CHECK(strstr(log, "parry_window=standard lock=1 mode=standard log=1\n") != nullptr);
+    CHECK(strstr(log, "isn't standard or extended") == nullptr && strstr(log, "isn't standard, plus or minus") == nullptr);
 }
 
 static void the_dll_uses_its_defaults_without_a_settings_file() {
     char log[4096];
     bool exists;
     CHECK(load_dll("defaults", nullptr, log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "parry_window=standard lock=1 log=1\n") != nullptr);
+    CHECK(strstr(log, "parry_window=standard lock=1 mode=standard log=1\n") != nullptr);
     CHECK(strstr(log, "isn't standard or extended") == nullptr);
 }
 
@@ -944,7 +1101,7 @@ static void the_dll_warns_about_a_parry_window_value_it_doesnt_know() {
     char log[4096];
     bool exists;
     CHECK(load_dll("badwindows", "[main]\r\nparry_window=wide\r\n", log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "parry_window=standard lock=1 log=1\n") != nullptr);
+    CHECK(strstr(log, "parry_window=standard lock=1 mode=standard log=1\n") != nullptr);
     CHECK(strstr(log, "parry_window=wide isn't standard or extended; using standard\n") != nullptr);
 }
 
@@ -960,6 +1117,16 @@ static void the_dll_warns_about_an_empty_parry_window_value() {
     bool exists;
     CHECK(load_dll("emptywindows", "[main]\r\nparry_window=\r\n", log, sizeof log, &exists) == 0);
     CHECK(strstr(log, "parry_window= isn't standard or extended; using standard\n") != nullptr);
+}
+
+static void the_dll_reads_mode_and_warns_about_a_mode_it_doesnt_know() {
+    char log[4096];
+    bool exists;
+    CHECK(load_dll("modeplus", "[main]\r\nmode=plus\r\n", log, sizeof log, &exists) == 0);
+    CHECK(strstr(log, "parry_window=standard lock=1 mode=plus log=1\n") != nullptr);
+    CHECK(load_dll("modebad", "[main]\r\nmode=both\r\n", log, sizeof log, &exists) == 0);
+    CHECK(strstr(log, "mode=standard log=1\n") != nullptr);
+    CHECK(strstr(log, "mode=both isn't standard, plus or minus; using standard\n") != nullptr);
 }
 
 // ---- Running -----------------------------------------------------------------------------------------------------
@@ -1015,6 +1182,9 @@ static const Case CASES[] = {
     CASE(a_new_character_forgets_the_window_and_the_lock),
     CASE(a_new_character_forgets_the_old_ones_input),
     CASE(a_new_character_forgets_a_pending_rise),
+    CASE(plus_raises_and_lowers_the_parry_counter_as_normal_does),
+    CASE(minus_opens_and_closes_its_window_without_the_parry_counter),
+    CASE(minus_still_opens_no_window_for_a_greatshield_in_standard),
     CASE(a_hit_in_the_window_is_blocked_once_the_guard_is_up_and_takes_it),
     CASE(a_hit_in_the_window_before_the_guard_is_up_stays_a_hit),
     CASE(a_hit_in_the_window_the_guard_doesnt_take_stays_a_hit),
@@ -1029,6 +1199,16 @@ static const Case CASES[] = {
     CASE(the_hooks_forced_guard_blocks_only_a_hit_it_blocks),
     CASE(the_hook_asks_the_guard_check_only_about_an_attack_it_has),
     CASE(the_hook_leaves_a_hit_alone_if_it_cant_read_the_hit),
+    CASE(plus_blocks_a_hit_in_the_window_before_the_guard_is_up_if_the_guard_takes_it),
+    CASE(plus_leaves_a_hit_the_guard_doesnt_take_a_hit),
+    CASE(minus_hook_blocks_a_full_hit_with_the_parry_counter_down),
+    CASE(minus_hook_leaves_a_hit_alone_while_the_games_own_parry_is_up),
+    CASE(normal_hook_still_needs_the_guard_up),
+    CASE(window_hp_takes_no_physical_and_a_quarter_of_each_element),
+    CASE(window_hp_keeps_the_fixed_part),
+    CASE(window_hp_leaves_a_total_it_cant_split),
+    CASE(soften_takes_the_physical_and_the_stamina_off_a_blocked_hit_in_the_window),
+    CASE(soften_leaves_a_hit_that_isnt_a_block_in_a_plus_or_minus_window),
     CASE(the_checks_pass_on_a_made_up_image_of_the_game),
     CASE(the_checks_fail_if_another_mod_hooked_the_update_slot),
     CASE(the_checks_fail_if_another_mod_hooked_the_hit_check),
@@ -1036,6 +1216,7 @@ static const Case CASES[] = {
     CASE(the_checks_fail_if_the_mapping_call_goes_elsewhere),
     CASE(the_checks_fail_if_the_hooked_code_differs),
     CASE(the_checks_fail_if_the_hit_check_or_the_guard_check_differs),
+    CASE(the_damage_checks_pass_on_a_made_up_image_and_fail_if_it_differs),
     CASE(the_checks_pass_on_the_real_game),
     CASE(the_dll_logs_its_settings_and_changes_nothing_in_another_program),
     CASE(the_shipped_settings_file_reads_as_the_defaults),
@@ -1043,6 +1224,7 @@ static const Case CASES[] = {
     CASE(the_dll_warns_about_a_parry_window_value_it_doesnt_know),
     CASE(the_dll_writes_no_log_with_log_0),
     CASE(the_dll_warns_about_an_empty_parry_window_value),
+    CASE(the_dll_reads_mode_and_warns_about_a_mode_it_doesnt_know),
 };
 
 int main() {

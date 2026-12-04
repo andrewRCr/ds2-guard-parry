@@ -23,10 +23,14 @@ constexpr uint64_t RELOCK_US = 300000;    ///< a raise this soon after a lock st
 constexpr uint64_t HALF_FRAME_US = 8000;  ///< about half a 60 fps frame: a window closes on the update nearest its end
 constexpr int EXTENDED_FRAMES = 7;        ///< parry_window=extended: every raise
 
+/// what the window does: parry (standard), parry and soften a block (plus), or only soften a block (minus)
+enum class Mode : uint8_t { standard, plus, minus };
+
 /// the settings the rules use (DS2_GuardParry.ini)
 struct Settings {
-    bool extended = false;  ///< parry_window=extended: 7 frames for every raise, else by the raise's family
-    bool lock = true;       ///< lock=1: guard recovery on
+    bool extended = false;      ///< parry_window=extended: 7 frames for every raise, else by the raise's family
+    bool lock = true;           ///< lock=1: guard recovery on
+    Mode mode = Mode::standard; ///< mode=standard, plus or minus
 };
 
 /// the 11 guard-raise animations (AABB0010: AA the family, BB 32/33/34) and their standard windows in 30 fps frames.
@@ -66,8 +70,9 @@ struct Player {
     uint32_t rise_held;      ///< actions held at the rise
     /// the action that raised the guard: ACT_GUARD, or ACT_RIGHT for a shield in the right hand or held in both hands
     uint32_t guard_act;
-    // the window: one count of the game's parry counter, held by the Counter
+    // the window: one count of the game's parry counter, held by the Counter (none with mode=minus)
     bool win_open;           ///< a window is open
+    bool win_raised;         ///< it raised the parry counter
     uint64_t win_start;      ///< when it opened (the raise)
     uint64_t win_len;        ///< its length
     uint32_t win_track;      ///< the guard track at the last update, for the log
@@ -165,6 +170,7 @@ inline Mapped map_frame(Player &p, Mapped in, uint64_t now, bool enabled) {
 }
 
 /// open a window for a raise at `at`, if the guard animation is a raise with frames, by raising the parry counter
+/// (with mode=minus, the window only marks its character for the hit check, and raises nothing)
 template <class Counter>
 inline void window_open(Player &p, uint64_t at, const Frame &f, const Settings &s, Counter &c) {
     int frames = raise_frames(f.guard_id, s.extended);
@@ -177,9 +183,13 @@ inline void window_open(Player &p, uint64_t at, const Frame &f, const Settings &
         return;
     }
     uint32_t before = 0, after = 0;
-    if (!c.raise(before, after)) return;
-    p.win_open = true, p.win_start = at, p.win_len = (uint64_t)frames * 1000000ull / 30, p.win_track = f.track;
-    modkit::log::line(2, "window open, %d frames (%u), parry counter %u>%u", frames, f.guard_id, before, after);
+    bool raises = s.mode != Mode::minus;
+    if (!c.mark() || (raises && !c.raise(before, after))) return;
+    p.win_open = true, p.win_raised = raises, p.win_start = at, p.win_len = (uint64_t)frames * 1000000ull / 30;
+    p.win_track = f.track;
+    if (raises)
+        modkit::log::line(2, "window open, %d frames (%u), parry counter %u>%u", frames, f.guard_id, before, after);
+    else modkit::log::line(2, "window open, %d frames (%u), no parry (mode=minus)", frames, f.guard_id);
 }
 
 /// close the window, lowering the parry counter if the character's state is still the one it raised
@@ -188,6 +198,10 @@ template <class Counter>
 inline void window_close(Player &p, uint64_t now, const char *why, Counter &c) {
     uint32_t before = 0, after = 0;
     p.win_open = false;
+    if (!p.win_raised) {
+        modkit::log::line(2, "window closed at %llu ms%s", (now - p.win_start) / 1000, why);
+        return;
+    }
     c.lower(before, after);
     modkit::log::line(2, "window closed at %llu ms%s, parry counter %u>%u", (now - p.win_start) / 1000, why, before,
                       after);
@@ -216,8 +230,9 @@ inline void raise(Player &p, uint64_t at, uint32_t act, uint32_t other, bool let
 /// guard recovery. the window closes after its length, when another action is pressed, or when the stance drops while
 /// the guard's action is held or forced (a guard break, a stagger); letting go of it alone keeps the window open.
 /// guard recovery ends after LOCK_US or when the stance drops.
-/// @param c the game's parry counter: raise(before, after) and lower(before, after), the counter's value before and
-///          after; raise returns false if the counter couldn't be read
+/// @param c the game's parry counter: mark() notes this update's character as the window's, raise(before, after)
+///          and lower(before, after) the counter's value before and after; mark and raise return false if the
+///          character or the counter couldn't be read
 template <class Counter>
 inline void update(Player &p, const Frame &f, const Settings &s, Counter &c) {
     using game::ACT_GUARD;

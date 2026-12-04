@@ -29,6 +29,8 @@ constexpr int SLOT_HIT_RESULT = 19;                 ///< the hit check's slot in
 constexpr uint32_t RVA_HIT_RESULT = 0x138510u;      ///< FUN_140138510: the hit check, ChrDamageActionCtrl's own
 constexpr int SLOT_GUARD_CHECK = 23;                ///< the guard check's slot
 constexpr uint32_t RVA_GUARD_CHECK = 0x139eb0u;     ///< FUN_140139eb0: whether the guard takes an attack
+constexpr int SLOT_DAMAGE = 14;                     ///< the damage record's slot (mode=plus and minus only)
+constexpr uint32_t RVA_DAMAGE = 0x137aa0u;          ///< FUN_140137aa0: works out a hit's damage into its record
 
 // the character and what hangs off it: offsets found by reverse engineering, since the structures have no names
 constexpr uint32_t CTRL_CHR = 0x140;      ///< PlayerActionCtrl: its character
@@ -55,6 +57,15 @@ constexpr uint32_t REC_ATTACK = 0x10;     ///< attack record: the attack, the gu
 constexpr uint32_t HIT_DIR = 0x20;        ///< hit: 16 bytes the guard check is given a copy of (the angle)
 constexpr uint32_t HIT_SOURCE = 0x50;     ///< hit: the guard check's third argument
 constexpr uint32_t HIT_UNFORCED = 0x85;   ///< hit: nonzero for a hit the forced guard flag doesn't block
+
+// the damage record's arguments: (controller, record, the hit's context, a4, the reaction, the attack's numbers). the
+// reaction holds the hit check's result; the record is what the game then takes off the character
+constexpr uint32_t REACT_RESULT = 0xc;    ///< reaction: the hit check's result
+constexpr uint32_t RES_TYPES = 0x0;       ///< record: HP damage by type, 6 floats: physical, 4 elements, a fixed part
+constexpr uint32_t RES_HP = 0x34;         ///< record: the HP damage (int), from the 6 types
+constexpr uint32_t RES_STAMINA = 0x38;    ///< record: the stamina damage (float)
+constexpr uint32_t CTX_ATTACK = 0x10;     ///< the hit's context: the attack's data
+constexpr uint32_t ATTACK_KILL = 0x13;    ///< attack data: nonzero for an attack whose HP damage is all the HP left
 
 // the hit check's results
 constexpr uint32_t RESULT_HIT = 1;      ///< a full hit
@@ -105,6 +116,19 @@ constexpr uint8_t SIG_GUARD_CHECK[] = {
     0x8b, 0xd1, 0xe8, 0x75, 0x48, 0x1f, 0x00, 0x84, 0xc0, 0x0f, 0x95, 0xc0, 0x48, 0x83, 0xc4, 0x28, 0xc3, 0x32,
     0xc0, 0x48, 0x83, 0xc4, 0x28, 0xc3};
 
+/// the start of the damage record
+constexpr uint8_t SIG_DAMAGE_ENTRY[] = {0x48, 0x8b, 0xc4, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41,
+                                        0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8d, 0x6c, 0x24, 0xb8};
+/// in the damage record: the call that totals the 6 types and its store of the total at RES_HP
+constexpr uint32_t RVA_DAMAGE_HP = 0x137de8u;
+constexpr uint8_t SIG_DAMAGE_HP[] = {0x4d, 0x8b, 0xcd, 0x48, 0x8b, 0xce, 0x4d, 0x8b, 0xc7, 0x49, 0x8b,
+                                     0xd6, 0xff, 0x90, 0x00, 0x01, 0x00, 0x00, 0x49, 0x8d, 0x56, 0x18,
+                                     0x4c, 0x8d, 0x4c, 0x24, 0x50, 0x41, 0x89, 0x46, 0x34};
+/// and its store of the stamina damage at RES_STAMINA
+constexpr uint32_t RVA_DAMAGE_STAMINA = 0x137e6eu;
+constexpr uint8_t SIG_DAMAGE_STAMINA[] = {0x0f, 0x28, 0xc8, 0xf3, 0x0f, 0x59, 0xce, 0xf3, 0x0f,
+                                          0x58, 0xc8, 0xf3, 0x41, 0x0f, 0x11, 0x4e, 0x38};
+
 /// whether a vtable slot still points at the game's own function
 inline bool slot_is(const uint8_t *base, uint32_t vt, int slot, uint32_t fn) {
     uint64_t v = 0;
@@ -124,6 +148,15 @@ inline bool matches(const uint8_t *base) {
            slot_is(base, RVA_PLAYER_DMG_VT, SLOT_HIT_RESULT, RVA_HIT_RESULT) &&
            modkit::bytes_at(base, RVA_GUARD_CHECK, SIG_GUARD_CHECK) &&
            slot_is(base, RVA_PLAYER_DMG_VT, SLOT_GUARD_CHECK, RVA_GUARD_CHECK);
+}
+
+/// the damage record is the supported build's, and its slot still points at the game's own function: checked only for
+/// mode=plus and minus, which hook it
+inline bool damage_matches(const uint8_t *base) {
+    return modkit::bytes_at(base, RVA_DAMAGE, SIG_DAMAGE_ENTRY) &&
+           modkit::bytes_at(base, RVA_DAMAGE_HP, SIG_DAMAGE_HP) &&
+           modkit::bytes_at(base, RVA_DAMAGE_STAMINA, SIG_DAMAGE_STAMINA) &&
+           slot_is(base, RVA_PLAYER_DMG_VT, SLOT_DAMAGE, RVA_DAMAGE);
 }
 
 }  // namespace game
