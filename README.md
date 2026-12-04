@@ -50,7 +50,7 @@ To remove it, delete the `DS2_GuardParry` folder and the `chainDInput8DLLPath` l
 | Setting | Default | |
 | --- | --- | --- |
 | `parry_window` | standard | `standard`: by shield or weapon class, below; `extended`: 7 frames (0.233 s) for every raise, greatshields included |
-| `lock` | 1 | 1 = guard recovery: your guard stays up for 533 ms (16 frames at 30 fps) after you raise it; 0 = the game's own behaviour |
+| `lock` | 1 | 1 = guard recovery: your guard stays up for 533 ms (16 frames at 30 fps) after you raise it; 0 = the game's own behavior |
 | `mode` | standard | `standard`: the parry window only; `plus`: a hit blocked in the window also takes no stamina, none of its physical damage and a quarter of each element's, and the window blocks from the raise's first frame, where the game's own guard takes hits from 4 or 5 frames in; `minus`: the same, but the window doesn't parry. The effects last as long as the window, so a raise with no window (a greatshield with `parry_window=standard`) gets none |
 | `log` | 1 | `DS2_GuardParry.log` beside the DLL, rewritten at each launch: 0 = none; 1 = start-up and problems; 2 = also every parry window, guard recovery and hit in a window that isn't parried |
 
