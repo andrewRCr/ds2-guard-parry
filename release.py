@@ -50,7 +50,7 @@ def read(path):
 
 def build_dll(cxx, work):
     dll = os.path.join(work, f'{FOLDER}.dll')   # the export table holds the output's file name
-    subprocess.run([cxx, *FLAGS, *DLL_FLAGS, '-o', dll, os.path.join(HERE, 'src', 'guardparry.cpp')], check=True)
+    subprocess.run([cxx, *FLAGS, *DLL_FLAGS, '-o', dll, os.path.join(HERE, 'src', 'main.cpp')], check=True)
     with open(dll, 'rb') as f:
         data = f.read()
     assert sha(data).startswith(DLL_SHA), f'DLL differs from the tested build ({sha(data)[:16]}): another compiler?'

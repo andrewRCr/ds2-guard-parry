@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-// game.hpp: the one game build Guard Parry is made for: where it hooks, the fields it reads, and the code it expects
+// game.h: the one game build Guard Parry is made for: where it hooks, the fields it reads, and the code it expects
 //
 // Dark Souls II: Scholar of the First Sin, the Steam build with PE timestamp 0x6322ef1d. addresses are RVAs (offsets
 // from the exe's base). class names are the game's own, from its RTTI; FUN_ names are Ghidra's, for functions the exe
@@ -94,7 +94,7 @@ constexpr uint8_t SIG_MAP_CALL[] = {0xe8};
 constexpr uint8_t SIG_HIT_ENTRY[] = {0x48, 0x89, 0x5c, 0x24, 0x18, 0x55, 0x56, 0x57, 0x41, 0x54,
                                      0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x83, 0xec, 0x50};
 /// in the hit check, from where it writes "blocked": with the parry counter up, the parry check, whose failure is a
-/// full hit (1); with it down, the forced-guard flag, the guard counter and the guard check (2 or 1). hit.hpp gives a
+/// full hit (1); with it down, the forced-guard flag, the guard counter and the guard check (2 or 1). hit.h gives a
 /// hit the second when it took the first only because of the window, so this has to be the code it repeats.
 constexpr uint32_t RVA_HIT_CODE = 0x13865eu;
 constexpr uint8_t SIG_HIT_CODE[] = {

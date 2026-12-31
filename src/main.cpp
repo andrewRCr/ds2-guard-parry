@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 
-// guardparry.cpp: Guard Parry for Dark Souls II: Scholar of the First Sin: the DLL's start-up and its hooks
+// main.cpp: Guard Parry for Dark Souls II: Scholar of the First Sin: the DLL's start-up and its hooks
 //
-// two things, for the player's own character only, and only on the game build in game.hpp (on any other, nothing is
+// two things, for the player's own character only, and only on the game build in game.h (on any other, nothing is
 // changed). no game files are replaced.
 //
 // 1. the parry window. on the frame the player's guard stance goes up (set in PlayerActionCtrl's update), the game has
 //    already chosen the guard animation: its ID is the character's guard ID, which the game also splits into the
 //    guard-animation inputs GuardID_Category and GuardID_Number, and it names the raise animation that plays. the
 //    window is the game's own parry counter, raised on that frame for the raise animation's frames and lowered once
-//    they have passed in real time (rules.hpp). while that counter is up, the game's hit check tries only the parry,
+//    they have passed in real time (rules.h). while that counter is up, the game's hit check tries only the parry,
 //    so a full hit that met the parry only because of the window is given the game's own guard checks instead
-//    (hit.hpp, through PlayerDamageActionCtrl's hit check).
+//    (hit.h, through PlayerDamageActionCtrl's hit check).
 //
 // 2. guard recovery (lock=1): for 533 ms after the player raises their guard, the action that raised it reads as held
 //    (the game's guard action, or the right hand's action for a shield in the right hand or held in both hands), so
@@ -20,8 +20,8 @@
 //    input, so all the game's input handling that frame sees it.
 //
 // 3. mode=plus and minus. the window also guards: a hit in it that the guard check takes is blocked even before the
-//    game's guard is up (hit.hpp), and a blocked hit takes none of its physical damage, a quarter of its elemental
-//    damage and no stamina (effects.hpp, through PlayerDamageActionCtrl's damage record). minus raises no parry counter,
+//    game's guard is up (hit.h), and a blocked hit takes none of its physical damage, a quarter of its elemental
+//    damage and no stamina (effects.h, through PlayerDamageActionCtrl's damage record). minus raises no parry counter,
 //    so the window doesn't parry.
 //
 // Mod Engine loads it through its chainDInput8DLLPath setting, so it is also a dinput8 proxy: DirectInput8Create
@@ -30,16 +30,16 @@
 // of the game.
 
 #define WIN32_LEAN_AND_MEAN
-#include "effects.hpp"
-#include "game.hpp"
-#include "hit.hpp"
+#include "features/effects.h"
+#include "core/game.h"
+#include "features/hit.h"
 #include "arc-modkit/check.h"
 #include "arc-modkit/hook.h"
 #include "arc-modkit/ini.h"
 #include "arc-modkit/log.h"
 #include "arc-modkit/mem.h"
 #include "arc-modkit/patch.h"
-#include "rules.hpp"
+#include "core/rules.h"
 
 #include <windows.h>
 #include <stdint.h>

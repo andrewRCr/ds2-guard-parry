@@ -4,18 +4,18 @@
 //
 //   guardparry_test.exe --dll <DS2_GuardParry.dll> [--exe <DarkSoulsII.exe>] [case ...]
 //
-// the rules (rules.hpp) are called with made-up frames and a stand-in parry counter, at 60 fps; the hit rule (hit.hpp)
+// the rules (rules.h) are called with made-up frames and a stand-in parry counter, at 60 fps; the hit rule (hit.h)
 // with made-up hits, and its reading of the game with made-up objects in memory and a stand-in guard check. the build
-// checks (game.hpp) run against a made-up image of the game's memory, and against the real game's exe when --exe gives
+// checks (game.h) run against a made-up image of the game's memory, and against the real game's exe when --exe gives
 // it, mapped here as Windows would map it. the built DLL is loaded the way the game loads it, by a child process of
 // this program, each time from a folder of its own with the settings the case writes; on this program, which isn't the
 // game, it must log its settings and change nothing. runs every case, or only the ones named; exit status 0 if all
 // pass.
 
-#include "../src/effects.hpp"
-#include "../src/game.hpp"
-#include "../src/hit.hpp"
-#include "../src/rules.hpp"
+#include "features/effects.h"
+#include "core/game.h"
+#include "features/hit.h"
+#include "core/rules.h"
 
 #include <windows.h>
 #include <stdio.h>

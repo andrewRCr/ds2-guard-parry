@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-// effects.hpp: mode=plus and minus: what a hit blocked inside the window takes off the player
+// effects.h: mode=plus and minus: what a hit blocked inside the window takes off the player
 //
 // the game works out each hit's damage into a record (FUN_140137aa0) before taking it off the character: the HP damage
 // by type (physical, four elements, and a fixed part it adds as it is), their total, and the stamina damage. for a hit
@@ -11,11 +11,11 @@
 
 #pragma once
 
-#include "game.hpp"
-#include "hit.hpp"
+#include "core/game.h"
+#include "features/hit.h"
 #include "arc-modkit/log.h"
 #include "arc-modkit/mem.h"
-#include "rules.hpp"
+#include "core/rules.h"
 
 #include <stdint.h>
 

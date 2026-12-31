@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-// hit.hpp: a hit on the local player that the window's parry turned away: what the game gives it without the window
+// hit.h: a hit on the local player that the window's parry turned away: what the game gives it without the window
 //
 // while the parry counter is up, the game's hit check (FUN_140138510) tries only the parry, and a hit the parry
 // doesn't take (an attack that can't be parried, one from outside the parry's angle, or with something held that
@@ -12,14 +12,14 @@
 //
 // with mode=plus and minus the window is a guard of its own as well: a full hit in it that the guard check takes is
 // blocked before the game's guard is up too (with minus, which raises no parry counter, any full hit in the window).
-// what a blocked hit then takes off the player is effects.hpp's.
+// what a blocked hit then takes off the player is effects.h's.
 
 #pragma once
 
-#include "game.hpp"
+#include "core/game.h"
 #include "arc-modkit/log.h"
 #include "arc-modkit/mem.h"
-#include "rules.hpp"
+#include "core/rules.h"
 
 #include <stdint.h>
 

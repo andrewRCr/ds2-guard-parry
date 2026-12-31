@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-// rules.hpp: when a parry window opens and closes, and when guard recovery holds the guard: Guard Parry's rules
+// rules.h: when a parry window opens and closes, and when guard recovery holds the guard: Guard Parry's rules
 //
 // the hooks in guardparry.cpp read the game and call these once per input mapping (map_frame) and once per update of
 // the local player (update). the rules touch the game only through the Counter the update is given, so a test can
@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "game.hpp"
+#include "core/game.h"
 #include "arc-modkit/log.h"
 
 #include <stddef.h>

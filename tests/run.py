@@ -21,7 +21,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(HERE)
 SRC = os.path.join(PROJECT, 'src')
-FLAGS = ['-std=c++20', '-fno-exceptions', '-fno-rtti', '-O2', '-Wall', '-Wextra', '-Wdocumentation', '-Werror']
+FLAGS = ['-std=c++20', '-fno-exceptions', '-fno-rtti', '-O2', '-Wall', '-Wextra', '-Wdocumentation', '-Werror',
+         '-I', SRC]
 DLL_FLAGS = ['-shared', '-static', '-s', '-Wl,--no-insert-timestamp']
 
 
@@ -63,7 +64,7 @@ def main():
     out = os.path.join(PROJECT, 'build')
     os.makedirs(out, exist_ok=True)
     dll = os.path.join(out, 'DS2_GuardParry.dll')  # the export table holds the output's file name
-    subprocess.run([cxx, *FLAGS, *DLL_FLAGS, '-o', dll, os.path.join(SRC, 'guardparry.cpp')], check=True)
+    subprocess.run([cxx, *FLAGS, *DLL_FLAGS, '-o', dll, os.path.join(SRC, 'main.cpp')], check=True)
     with open(dll, 'rb') as f:
         data = f.read()
     print(f'built DS2_GuardParry.dll: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()[:16]}', flush=True)
@@ -72,10 +73,10 @@ def main():
     print(f'{"ok  " if ok else "FAIL"}  DS2_GuardParry.ini states each shipped value as its default', flush=True)
     failed += not ok
     with tempfile.TemporaryDirectory() as tmp:
-        for h in sorted(f for f in os.listdir(SRC) if f.endswith('.hpp')):
-            tu = os.path.join(tmp, h + '.cpp')
+        for h in sorted(f'{d}/{f}' for d in ('core', 'features') for f in os.listdir(os.path.join(SRC, d))):
+            tu = os.path.join(tmp, h.replace('/', '_') + '.cpp')
             with open(tu, 'w') as f:
-                f.write(f'#include "{os.path.join(SRC, h)}"\n')
+                f.write(f'#include "{h}"\n')
             r = subprocess.run([cxx, *FLAGS, '-fsyntax-only', tu], capture_output=True, text=True)
             print(f'{"ok  " if r.returncode == 0 else "FAIL"}  {h} compiles on its own', flush=True)
             if r.returncode:
