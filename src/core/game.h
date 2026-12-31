@@ -13,7 +13,21 @@
 
 #include <stdint.h>
 
-namespace game {
+namespace gp::game {
+
+/// everything the hooks need of the game's code
+struct Code {
+    uint64_t *update_slot;     ///< PlayerActionCtrl's update, in its vtable
+    void *update;              ///< that update
+    uint8_t *map_call;         ///< the pad manipulator's call to the input mapping
+    void *map;                 ///< the input mapping
+    uint64_t *hit_slot;        ///< the hit check, in PlayerDamageActionCtrl's vtable
+    void *hit_check;           ///< that hit check
+    void *guard_check;         ///< the guard check it makes
+    uint64_t *damage_slot;     ///< the damage record, in the same vtable
+    void *damage;              ///< that damage record
+    uint64_t pad_manipulator;  ///< ChrPadManipulator's vtable
+};
 
 /// the supported build's PE timestamp
 constexpr uint32_t EXPECT_TIMESTAMP = 0x6322ef1du;
@@ -31,55 +45,6 @@ constexpr int SLOT_GUARD_CHECK = 23;                ///< the guard check's slot
 constexpr uint32_t RVA_GUARD_CHECK = 0x139eb0u;     ///< FUN_140139eb0: whether the guard takes an attack
 constexpr int SLOT_DAMAGE = 14;                     ///< the damage record's slot (mode=plus and minus only)
 constexpr uint32_t RVA_DAMAGE = 0x137aa0u;          ///< FUN_140137aa0: works out a hit's damage into its record
-
-// the character and what hangs off it: offsets found by reverse engineering, since the structures have no names
-constexpr uint32_t CTRL_CHR = 0x140;      ///< PlayerActionCtrl: its character
-constexpr uint32_t CHR_STATE = 0xb8;      ///< character: its state object
-constexpr uint32_t STATE_STANCE = 0x14;   ///< state: the guard stance, nonzero while guarding (2 for a shield)
-constexpr uint32_t STATE_PARRY = 0x550;   ///< state: the parry counter; a hit while it's nonzero is parried
-/// state: the guard counter, raised once the guard blocks, 4 or 5 frames into a raise by what is held
-constexpr uint32_t STATE_GUARD = 0x54c;
-constexpr uint32_t CHR_GUARD = 0xc0;      ///< character: its guard object
-constexpr uint32_t GUARD_ID = 0x1c;       ///< guard: the guard animation the game chose (45320010 and so on)
-constexpr uint32_t GUARD_TRACK = 0x78;    ///< guard: nonzero while the guard animation runs, lowering included
-constexpr uint32_t GUARD_FLAGS = 0xf4;    ///< guard: flags that animation events set
-constexpr uint32_t GUARD_FORCED = 0x100;  ///< guard flag: blocks a hit whether or not the guard counter is up
-constexpr uint32_t CHR_CTRL = 0xe8;       ///< character: its controller
-constexpr uint32_t CTRL_MANIP = 0x18;     ///< controller: its manipulator, the source of its input
-constexpr uint32_t MANIP_MAPPED = 0x20;   ///< manipulator: a pointer to this frame's mapped actions
-constexpr uint32_t MAPPED_PRESSED = 0x128;   ///< mapped actions: pressed this frame (one frame per press)
-constexpr uint32_t MAPPED_HELD = 0x12c;      ///< mapped actions: held
-constexpr uint32_t MAPPED_RELEASED = 0x130;  ///< mapped actions: released this frame (one frame per release)
-
-// the hit check's arguments: (controller, result, a3, a4, attack record, hit)
-constexpr uint32_t DMG_CHR = 0x8;         ///< damage controller: its character
-constexpr uint32_t REC_ATTACK = 0x10;     ///< attack record: the attack, the guard check's second argument
-constexpr uint32_t HIT_DIR = 0x20;        ///< hit: 16 bytes the guard check is given a copy of (the angle)
-constexpr uint32_t HIT_SOURCE = 0x50;     ///< hit: the guard check's third argument
-constexpr uint32_t HIT_UNFORCED = 0x85;   ///< hit: nonzero for a hit the forced guard flag doesn't block
-
-// the damage record's arguments: (controller, record, the hit's context, a4, the reaction, the attack's numbers). the
-// reaction holds the hit check's result; the record is what the game then takes off the character
-constexpr uint32_t REACT_RESULT = 0xc;    ///< reaction: the hit check's result
-constexpr uint32_t RES_TYPES = 0x0;       ///< record: HP damage by type, 6 floats: physical, 4 elements, a fixed part
-constexpr uint32_t RES_HP = 0x34;         ///< record: the HP damage (int), from the 6 types
-constexpr uint32_t RES_STAMINA = 0x38;    ///< record: the stamina damage (float)
-constexpr uint32_t CTX_ATTACK = 0x10;     ///< the hit's context: the attack's data
-constexpr uint32_t ATTACK_KILL = 0x13;    ///< attack data: nonzero for an attack whose HP damage is all the HP left
-
-// the hit check's results
-constexpr uint32_t RESULT_HIT = 1;      ///< a full hit
-constexpr uint32_t RESULT_BLOCKED = 2;  ///< blocked by the guard
-
-/// mapped action 1, guard: the left hand's action. attacks, rolls, items and the rest are other bits (0, 7, 8, 10-15
-/// and more).
-constexpr uint32_t ACT_GUARD = 0x2u;
-/// mapped action 0, the right hand's action: an attack, or the guard with a shield in the right hand or held in both
-/// hands (that guard never sets ACT_GUARD)
-constexpr uint32_t ACT_RIGHT = 0x1u;
-/// mapped actions 17-22, movement: the movement keys (forward, back, left, right), which the input mapping
-/// (FUN_140364e40) adds to the movement stick, and walk (held, and its toggle), which scales it to 0.3
-constexpr uint32_t ACT_MOVE = 0x7e0000u;
 
 /// the start of PlayerActionCtrl::Update
 constexpr uint8_t SIG_PLAYER_UPDATE[] = {0x40, 0x57, 0x48, 0x83, 0xec, 0x60, 0x80, 0xb9, 0xd0, 0x01, 0x00, 0x00,
@@ -159,4 +124,12 @@ inline bool damage_matches(const uint8_t *base) {
            slot_is(base, RVA_PLAYER_DMG_VT, SLOT_DAMAGE, RVA_DAMAGE);
 }
 
-}  // namespace game
+/// the code in the image at base, once matches() has passed
+inline Code locate(uint8_t *base) {
+    uint64_t *const act = (uint64_t *)(base + RVA_PLAYER_ACT_VT), *const dmg = (uint64_t *)(base + RVA_PLAYER_DMG_VT);
+    return {act + SLOT_PLAYER_UPDATE, base + RVA_PLAYER_UPDATE, base + RVA_MAP_CALL, base + RVA_MAP,
+            dmg + SLOT_HIT_RESULT, base + RVA_HIT_RESULT, base + RVA_GUARD_CHECK, dmg + SLOT_DAMAGE,
+            base + RVA_DAMAGE, (uint64_t)base + RVA_PAD_MANIP_VT};
+}
+
+}  // namespace gp::game
