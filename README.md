@@ -1,99 +1,130 @@
 # DS2 SotFS: Guard Parry
 
-Guard Parry for Dark Souls II: Scholar of the First Sin, as in my Guard Parry for DS3, DSR and Elden Ring: a DLL loaded
-by Mod Engine that replaces no game files. For offline play.
+Turns the first moments of raising your guard into a parry, in Dark Souls II: Scholar of the First Sin.
 
-- **Parry window.** The first frames of raising your guard are a parry window: block an attack you could parry just as
-  your guard comes up and you parry it instead. An attack you can't parry is still blocked once your guard is up.
-  Letting go of block early still gives the full window; attacking, rolling or a guard break ends it.
-- **Guard recovery.** Once you raise your guard, it stays up for 0.533 seconds even if you let go, so tapping block can
-  no longer fish for parries; attacking, rolling or anything else but moving still takes over at once. It works on
-  controller and keyboard, with any key binding, and with a shield in either hand or held in both hands.
-- **Plus and Minus** (`mode`, off by default), as in Guard Parry Plus and Minus for DS3 and DSR. With `mode=plus`, a
-  hit you block in the parry window costs no stamina, none of its physical damage and a quarter of its elemental
-  damage. `mode=minus` gives the same blocks, but the window doesn't parry. Either way, a hit in the window that your
-  guard would block is blocked from the raise's first frame, before the game's own guard is up.
+- **Parry window.** Raise your guard just before an attack lands and you parry it. An attack that can't be parried is
+  still blocked once your guard is up. Letting go of block early keeps the full window; attacking, rolling or a guard
+  break ends it.
+- **Guard recovery.** Once raised, your guard stays up for about half a second even if you let go, so tapping block
+  can't fish for parries. Attacking, rolling or anything else but moving still takes over at once.
+- **Plus and Minus**, off by default. With Plus, a hit you block in the parry window also costs no stamina, none of its
+  physical damage and only a quarter of its elemental damage. Minus gives the same blocks without the parry.
 
-## Requirements
+It works on controller and keyboard, with any key bindings, and with a shield in either hand or held in both. No game
+files are replaced, and your save isn't touched. It's for offline play only.
 
-- Dark Souls II: Scholar of the First Sin, the current Steam version (exe timestamp `0x6322ef1d`). On any other
-  version the DLL changes nothing and says so in its log.
-- Windows, or Linux and Steam Deck under Proton.
-- Mod Engine 1 (katalash, 0.1.16), which loads the DLL, with `blockNetworkAccess=1` to keep the game offline.
+## Install
 
-## Install and remove
+You need the Steam version of Scholar of the First Sin (not the original Dark Souls II), on Windows, or on Linux or
+Steam Deck through Proton. You also need Mod Engine 0.1.16 or 0.1.13, which keeps the game offline.
 
-From the release zip, `DS2_GuardParry_1.1.zip`:
-
-1. Install Mod Engine: put its `dinput8.dll` and `modengine.ini` in the game's `Game` folder, beside
-   `DarkSoulsII.exe`.
-2. Put the `DS2_GuardParry` folder in the same `Game` folder.
-3. In `modengine.ini`, set `chainDInput8DLLPath="\DS2_GuardParry\DS2_GuardParry.dll"`. Leave
-   `useModOverrideDirectory` and `modOverrideDirectory` as they are: other mods may need them. Then add these two lines
-   at the end of the file, which Mod Engine's own copy doesn't have (if the file already has an `[online]` section, set
-   `blockNetworkAccess=1` there instead):
+1. Extract the zip into the game's folder, so that its `Game` folder merges with the game's. In Steam, right-click the
+   game and choose Manage, then Browse local files, to find it.
+2. If you don't have Mod Engine yet, put its `dinput8.dll` and `modengine.ini` in the `Game` folder too.
+3. Add these two lines at the end of `modengine.ini`. If it already has an `[online]` section, set
+   `blockNetworkAccess=1` there instead.
 
        [online]
        blockNetworkAccess=1
 
-4. Start the game. `DS2_GuardParry\DS2_GuardParry.log` should end with "parry window on; guard recovery on".
+4. On Linux or Steam Deck, set the game's launch options to `WINEDLLOVERRIDES="dinput8,winmm=n,b" %command%`.
 
-Under Proton, also set the game's launch options to `WINEDLLOVERRIDES="dinput8=n,b" %command%`.
+To check that it's working, start the game, then look in the `Game` folder for `DS2_GuardParry.log`. It should say
+"parry window on; guard recovery on".
 
-To remove it, delete the `DS2_GuardParry` folder and the `chainDInput8DLLPath` line, or remove Mod Engine's
-`dinput8.dll` to turn all mods off.
+**Already have a `winmm.dll`, or an ASI loader?** The included `winmm.dll` is Ultimate ASI Loader, which starts this
+mod. If another mod already gave you that loader, you only need one copy: keep the newer one. If your `winmm.dll` is
+something else, keep it and rename the included one to `xinput1_3.dll`; on Linux, use that name in the launch options.
+
+## Updating from 1.1 or earlier
+
+Mod Engine no longer loads Guard Parry, and its files are now in the `Game` folder itself.
+
+1. Extract the new zip as above. If you've changed your settings, move your `DS2_GuardParry.ini` from the old
+   `DS2_GuardParry` folder to the `Game` folder, over the new one.
+2. Delete the old `DS2_GuardParry` folder.
+3. In `modengine.ini`, clear the line that named it, so that it reads `chainDInput8DLLPath=""`.
+4. On Linux or Steam Deck, update your launch options.
+
+If the old version is left in place, it runs instead of the new one, and the new one's log says what to delete.
+
+## Playing offline
+
+This mod changes how combat works, and going online with it can get your account penalized. Keep Mod Engine's network
+block on (step 3 above). If nothing is keeping the game offline, `DS2_GuardParry.log` says so.
+
+It hasn't been tested with Seamless Co-op.
 
 ## Settings
 
-`DS2_GuardParry.ini`, beside the DLL, read when the game starts; a missing line uses its default:
+Change them in `DS2_GuardParry.ini`, then restart the game.
 
 | Setting | Default | |
 | --- | --- | --- |
-| `parry_window` | standard | `standard`: by shield or weapon class, below; `extended`: 7 frames (0.233 s) for every raise, greatshields included |
-| `lock` | 1 | 1 = guard recovery: your guard stays up for 533 ms (16 frames at 30 fps) after you raise it; 0 = the game's own behavior |
-| `mode` | standard | `standard`: the parry window only; `plus`: a hit blocked in the window also takes no stamina, none of its physical damage and a quarter of each element's, and the window blocks from the raise's first frame, where the game's own guard takes hits from 4 or 5 frames in; `minus`: the same, but the window doesn't parry. The effects last as long as the window, so a raise with no window (a greatshield with `parry_window=standard`) gets none |
-| `log` | 1 | `DS2_GuardParry.log` beside the DLL, rewritten at each launch: 0 = none; 1 = start-up and problems; 2 = also every parry window, guard recovery and hit in a window that isn't parried |
+| `parry_window` | `standard` | How long the parry window is. `standard` goes by shield or weapon class, below. `extended` is 7 frames for all of them, greatshields included. |
+| `lock` | `1` | Guard recovery: your guard stays up for 16 frames after you raise it. `0` turns it off. |
+| `mode` | `standard` | `plus` or `minus` for Plus or Minus, below. `standard` is neither. |
+| `log` | `1` | What goes in `DS2_GuardParry.log`: `0` nothing, `1` start-up and problems, `2` every parry window as well. |
 
-Standard windows, in frames at 30 fps from the first frame of the raise (6 frames = 0.2 s):
+### Parry windows
+
+With `parry_window=standard`, in frames at 30 fps (6 frames are 0.2 seconds), from the moment your guard starts to
+rise:
 
 - Small shields and the Sanctum Shield: 6. Medium shields: 4. Greatshields: none.
 - Daggers, straight swords, curved swords, katanas, thrusting swords: 6.
 - Fists, claws, whips, axes, hammers, chimes, torches, pyromancy flames: 6.
 - Spears, halberds, lances, scythes, twinblades, staffs: 5.
 - Greatswords, curved greatswords, ultra greatswords, greataxes, great hammers: 4.
-- Bows, greatbows and crossbows don't raise a guard: no window.
+- Bows, greatbows and crossbows don't raise a guard, so they have no window.
 
-A few weapons guard with another class's moveset and get that class's window; `README-release.txt` lists them.
+A few weapons guard with another class's moveset, and get that class's window:
 
-## Compatibility and known issues
+- 6: Bandit Greataxe, Lion Greataxe, Gyrm Greataxe, Black Dragon Greataxe, Crescent Axe, Silverblack Sickle, Loyce
+  Greatsword and Charred Loyce Greatsword.
+- 5: Drakekeeper's Warpick, Archdrake Mace and Bewitched Alonne Sword.
+- 4: Gyrm Axe and Butcher's Knife.
 
-- It replaces no game files, so animation, regulation, param and visual mods don't conflict with it. A mod that adds a
-  new guard-raise animation gets no parry window on it (guard recovery still applies).
-- Mod Engine chains one DLL: if `chainDInput8DLLPath` already names another mod's DLL, only one of the two can load.
-- A `dxgi.dll` renderer loads separately and doesn't conflict.
-- If another DLL mod has already hooked the same part of the game, Guard Parry stays off and says so in its log.
-- With `blockNetworkAccess=1`, the game crashes as it quits to the desktop (on Windows, an error box). That is Mod
-  Engine's network block, with or without Guard Parry.
+### Plus and Minus
+
+With either, a hit in the parry window that your guard can block is blocked right away, where the game's own guard takes
+4 or 5 frames to come up. It can't break your guard. The effects last as long as the window, so a greatshield only gets
+them with `parry_window=extended`. No status icon shows for them, unlike in the Dark Souls III and Remastered versions.
+
+## Compatibility
+
+- It replaces no game files, so it doesn't conflict with mods that do. If one adds a new guard-raise animation, that
+  raise gets guard recovery but no parry window.
+- It works alongside [DS2 Clean Launch](https://github.com/andrewRCr/ds2-clean-launch), a mod in Mod Engine's
+  `chainDInput8DLLPath` line and `dxgi.dll` renderers.
+- If another mod has already changed the same part of the game, Guard Parry stays off and its log says so.
+- With its network block on, Mod Engine makes the game crash as it quits to the desktop. That happens with or without
+  Guard Parry, and DS2 Clean Launch fixes it.
+
+## Uninstall
+
+Delete the `DS2_GuardParry` files from the `Game` folder. If no other mod needs them, remove `winmm.dll` and its launch
+option too.
 
 ## Tested
 
-1.1 was tested with the Steam version on Windows and on SteamOS (Proton), with Mod Engine 0.1.16.
+1.2 hasn't been tested in game yet.
 
 ## Build
 
-With llvm-mingw 20261117 (UCRT, `x86_64-w64-mingw32-clang++`), and Wine on Linux:
+With llvm-mingw 20261117 (UCRT), and Wine on Linux:
 
+    python3 build.py <x86_64-w64-mingw32-clang++>
     python3 tests/run.py <x86_64-w64-mingw32-clang++> [--wine <wine>] [--exe <DarkSoulsII.exe>]
-    python3 release.py <x86_64-w64-mingw32-clang++> <out dir>
+    python3 release.py <x86_64-w64-mingw32-clang++> <out dir> --loader <Ultimate-ASI-Loader-NoPDB_x64.zip>
 
-The first builds `DS2_GuardParry.dll` into `build/` and runs the tests; `--exe` adds the check against the game's own
-exe. The second builds the release zip, `DS2_GuardParry_1.1.zip`, and checks the DLL against the build tested in
-game (1.1: sha256 `fe366976edfe2171…`) and the notices in `THIRD-PARTY.md` against the toolchain's own files.
+`build.py` writes `build/DS2_GuardParry.asi`, and the same compiler always gives the same bytes. `tests/run.py` builds it
+and runs the tests; `--exe` adds the ones that check the game's own exe. `release.py` builds the release zip with
+Ultimate ASI Loader v10.1.2, and stops unless the DLL is the build tested in game and the notices in `THIRD-PARTY.md`
+match their sources. CI runs the tests on Windows and the release build on Linux at every push.
 
-CI (`.github/workflows/ci.yml`) does both at every push: the tests on Windows, without `--exe`, and the release build
-on Linux with the same llvm-mingw, which fails unless the DLL matches.
+## License and credits
 
-## License
-
-MIT (`LICENSE`); `src/arc-modkit/` carries its own MIT `LICENSE`. Credits, and the notices for the runtime code the
-compiler links into the DLL, are in `THIRD-PARTY.md`; the release ships it.
+MIT (`LICENSE`); `src/arc-modkit/` carries its own MIT `LICENSE`. SilkySouls2, by borgCode, gave the starting points for
+finding the game's parry and guard code. Third-party software is listed in `THIRD-PARTY.md`, with the notices for the
+loader and for the runtime code the compiler links into the DLL; the release ships it.

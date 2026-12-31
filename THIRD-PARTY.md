@@ -1,24 +1,27 @@
 # Third-party software
 
-Guard Parry's source holds no one else's code. The release holds others' code only where the compiler links it into
-the DLL, and this file, which the release ships, gives that code's notices under Notices.
+Guard Parry's source holds no one else's code. The release bundles an ASI loader and, inside the DLL, the parts of the
+compiler's runtime that it links in. This file, which the release ships, gives their notices under Notices.
 
+- **Ultimate ASI Loader** v10.1.2, by ThirteenAG (MIT): bundled as `winmm.dll`, renamed from the `dinput8.dll` in its
+  release's `Ultimate-ASI-Loader-NoPDB_x64.zip` and otherwise unchanged. It loads `DS2_GuardParry.asi` into the game,
+  and any other ASI mods. Its license is under Notices.
 - **MinGW-w64 runtime**, as shipped with llvm-mingw 20261117: the compiler links parts of it into
-  `DS2_GuardParry.dll`. Some of its licenses require their notices with any binary; they are under Notices.
+  `DS2_GuardParry.asi`. Some of its licenses require their notices with any binary; they are under Notices.
 - **llvm-mingw** 20261117, UCRT, Linux x86_64, by Martin Storsjö: the compiler the DLL is built and tested with.
   `https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/llvm-mingw-20261117-ucrt-ubuntu-22.04-x86_64.tar.xz`,
   sha256 `e7a15a49a2ea95e9…`. Not distributed. LLVM's runtime code that it links in is under the Apache 2.0 License
   with LLVM Exceptions, which needs no notice for compiled code; LLVM's legacy license, which covers older LLVM code,
   is under Notices. `release.py` checks the DLL's checksum, so another version needs a test in game before the pin
   changes, and checks the notices below against the toolchain's own files.
-- **Mod Engine** 0.1.16, by Katalash: required at run time, since it is what loads `DS2_GuardParry.dll`. Not
-  distributed; install it separately.
+- **Mod Engine**, by Katalash: its network block keeps the game offline. Not distributed; install it separately.
 - **SilkySouls2**, by borgCode (MIT): its source gave the starting points for finding the game's parry and guard
   code. None of its code is included.
 
 ## Notices
 
-Word for word as llvm-mingw 20261117 ships them, apart from spaces at the ends of lines.
+The first two are word for word as llvm-mingw 20261117 ships them, apart from spaces at the ends of lines; the third is
+word for word as Ultimate ASI Loader's repository has it.
 
 ### MinGW-w64 runtime
 
@@ -336,5 +339,33 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
 CONTRIBUTORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
+SOFTWARE.
+```
+
+### Ultimate ASI Loader
+
+From its repository's `license` at v10.1.2:
+
+```text
+MIT License
+
+Copyright (c) 2023 ThirteenAG
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```

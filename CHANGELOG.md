@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2 (unreleased)
+
+- Changed: Guard Parry now comes with its own loader, Ultimate ASI Loader, as `winmm.dll`. It no longer uses Mod
+  Engine's `chainDInput8DLLPath` line, so it can be used with a mod that does. Mod Engine is still needed to keep the
+  game offline.
+- Changed: the zip now extracts straight into the game's folder. If you're updating, delete the old `DS2_GuardParry`
+  folder (move your `DS2_GuardParry.ini` to the `Game` folder first if you've changed it), clear the
+  `chainDInput8DLLPath` line in `modengine.ini`, and update your launch options on Linux or Steam Deck.
+- Added: the log says when an older Guard Parry is still running, and when nothing is keeping the game offline.
+
 ## 1.1 (2026-12-04)
 
 - Added: Plus and Minus, as the `mode` setting. With `mode=plus`, a hit you block in the parry window costs no

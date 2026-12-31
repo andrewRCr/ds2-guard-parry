@@ -3,17 +3,18 @@
 
 # release.py: build the Guard Parry release for Dark Souls II: Scholar of the First Sin
 #
-#   release.py <x86_64-w64-mingw32-clang++> <out dir>
+#   release.py <x86_64-w64-mingw32-clang++> <out dir> --loader <loader zip>
 #
-# the compiler is llvm-mingw 20261117 (UCRT). CHANGELOG.md's newest entry must be VERSION. the DLL is built from src/
-# as the tests build it (build.py) and checked by checksum against the build tested in game. the DLL
-# links parts of the toolchain's runtime statically, so THIRD-PARTY.md's notices are checked against the toolchain's
-# own files.
+# the compiler is llvm-mingw 20261117 (UCRT), and the loader zip is Ultimate ASI Loader's release asset named in
+# LOADER_URL, downloaded beforehand. checks before writing anything: that the DLL, built as the tests build it
+# (build.py), is the build tested in game; that the loader zip and the DLL in it are the ones pinned; that
+# THIRD-PARTY.md's notices are the toolchain's own and the loader's license; and that the changelog and both readmes'
+# Tested sections name this version.
 #
-# out: <out>/DS2_GuardParry_<version>.zip, holding the mod folder DS2_GuardParry/ (DS2_GuardParry.dll, and
-# DS2_GuardParry.ini from the project), DS2_GuardParry_README.txt (README-release.txt), LICENSE.txt and
-# THIRD-PARTY.md; CHANGELOG.md stays out. text files get Windows line endings. the archive is read back. standard
-# library only.
+# out: <out>/DS2_GuardParry_<version>.zip, which mirrors the game's folder: EXTRACT_TO_GAME_FOLDER.txt, and in Game/
+# the loader as winmm.dll, DS2_GuardParry.asi, DS2_GuardParry.ini, DS2_GuardParry_README.txt (README-release.txt),
+# DS2_GuardParry_LICENSE.txt and DS2_GuardParry_THIRD-PARTY.md. text files get Windows line endings. the archive is
+# read back. standard library only.
 
 import hashlib
 import os
@@ -28,9 +29,17 @@ sys.path.insert(0, HERE)
 from build import build   # noqa: E402  the tests' build, so the release is the tested build
 
 NAME = 'Guard Parry'
-VERSION = '1.1'
-FOLDER = 'DS2_GuardParry'
-DLL_SHA = 'fe366976edfe2171'        # src/ at VERSION "1.1", llvm-mingw 20261117
+BASE = 'DS2_GuardParry'
+DLL_SHA = '147b38c0b94101b02dd4ca9170a4cf839ab6f1e8562e3d3ef627db7bc4f193f1'  # 1.2
+# Ultimate ASI Loader, bundled as winmm.dll: its release asset, the DLL in it, and its license (its repository's
+# `license` at the release's tag), the text THIRD-PARTY.md's third notice must hold
+LOADER_URL = ('https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v10.1.2/'
+              'Ultimate-ASI-Loader-NoPDB_x64.zip')
+LOADER_ZIP = 'b0ba9ddb919ea41f206c3acfbb016264bfecbb4a1683a8c3529ce02eec330c9f'
+LOADER_DLL = 'f85af01776718fada6c3fb555b47d85239c3e81e0221f4af479983e5afa85776'
+LOADER_LICENSE = 'ceca73c504e39084b0b80d2a437aea9988313d1915418d3c629c3e4a8313f5a1'
+EXTRACT_NOTE = ("Extract everything here into Dark Souls II: Scholar of the First Sin's folder, the one that holds the "
+                "Game folder.\r\n").encode()
 LOCAL_NOW = time.localtime()[:6]
 
 
@@ -47,11 +56,24 @@ def read(path):
         return f.read()
 
 
-def build_dll(cxx, work):
-    with open(build(cxx, work), 'rb') as f:
+def version():
+    m = re.search(r'^#define VERSION "([0-9.]+)"$', read(os.path.join(HERE, 'src', 'main.cpp')), re.M)
+    if not m:
+        sys.exit('src/main.cpp holds no VERSION')
+    return m.group(1)
+
+
+def loader(path):
+    """the loader's DLL from its release zip, and what is wrong with either, or None"""
+    with open(path, 'rb') as f:
         data = f.read()
-    assert sha(data).startswith(DLL_SHA), f'DLL differs from the tested build ({sha(data)[:16]}): another compiler?'
-    return data
+    if sha(data) != LOADER_ZIP:
+        return None, f'the loader zip is {sha(data)[:16]}..., not the one pinned ({LOADER_ZIP[:16]}...): {LOADER_URL}'
+    with zipfile.ZipFile(path) as z:
+        dll = z.read('dinput8.dll')
+    if sha(dll) != LOADER_DLL:
+        return None, f'the loader\'s DLL is {sha(dll)[:16]}..., not the one pinned ({LOADER_DLL[:16]}...)'
+    return dll, None
 
 
 def lines(text):
@@ -62,21 +84,21 @@ def lines(text):
     return out
 
 
-def check_changelog():
-    """CHANGELOG.md's newest entry is the version being built"""
-    newest = re.search(r'^## (\S+) \(', read(os.path.join(HERE, 'CHANGELOG.md')), re.M)
-    assert newest and newest.group(1) == VERSION, f"CHANGELOG.md's newest entry isn't {VERSION}"
-
-
-def check_notices(cxx, third_party):
-    """THIRD-PARTY.md's notices, its two text blocks, must be the toolchain's: MinGW-w64's and LLVM's legacy one"""
+def notices_problem(cxx, third_party):
+    """what is wrong with THIRD-PARTY.md's three notices, or None: MinGW-w64's and LLVM's legacy one have to be the
+    toolchain's, and the third the loader's license"""
     toolchain = os.path.dirname(os.path.dirname(os.path.abspath(cxx)))
     mingw = read(os.path.join(toolchain, 'x86_64-w64-mingw32', 'share', 'mingw32', 'COPYING.MinGW-w64-runtime.txt'))
     llvm_license = read(os.path.join(toolchain, 'LICENSE.TXT'))
     legacy = llvm_license[llvm_license.index('University of Illinois/NCSA', llvm_license.index('Legacy LLVM License')):]
     blocks = re.findall(r'^```text\n(.*?)^```$', third_party, re.S | re.M)
-    assert [lines(b) for b in blocks] == [lines(mingw), lines(legacy)], \
-        "THIRD-PARTY.md's notices differ from the toolchain's: another toolchain?"
+    if len(blocks) != 3:
+        return f'THIRD-PARTY.md has {len(blocks)} notices, not 3'
+    if [lines(b) for b in blocks[:2]] != [lines(mingw), lines(legacy)]:
+        return "THIRD-PARTY.md's first two notices differ from the toolchain's: another toolchain?"
+    if sha(blocks[2].encode()) != LOADER_LICENSE:
+        return "THIRD-PARTY.md's third notice isn't Ultimate ASI Loader's license as pinned"
+    return None
 
 
 # without explicit modes zipfile stores 0o600 with no directory bit, and unzip on Linux then makes folders that
@@ -91,26 +113,39 @@ def entry(path, mode):
 
 
 def main():
-    if len(sys.argv) != 3:
-        sys.exit('usage: release.py <x86_64-w64-mingw32-clang++> <out dir>')
-    cxx, outdir = sys.argv[1:3]
-    check_changelog()
-    os.makedirs(outdir, exist_ok=True)
-    with tempfile.TemporaryDirectory() as work:
-        dll = build_dll(cxx, work)
-    readme = read(os.path.join(HERE, 'README-release.txt')).format(name=NAME, version=VERSION, folder=FOLDER)
+    if len(sys.argv) != 5 or sys.argv[3] != '--loader':
+        sys.exit('usage: release.py <x86_64-w64-mingw32-clang++> <out dir> --loader <loader zip>')
+    cxx, outdir, loader_zip = sys.argv[1], sys.argv[2], sys.argv[4]
+    ver = version()
+    with tempfile.TemporaryDirectory() as work, open(build(cxx, work), 'rb') as f:
+        dll = f.read()
     third_party = read(os.path.join(HERE, 'THIRD-PARTY.md'))
-    check_notices(cxx, third_party)
+    loader_dll, problem = loader(loader_zip)
+    problems = [p for p in (problem, notices_problem(cxx, third_party)) if p]
+    if sha(dll) != DLL_SHA:
+        problems.append(f'the DLL is {sha(dll)[:16]}..., not the build tested in game ({DLL_SHA[:16]}...)')
+    if not re.search(rf'^## {re.escape(ver)} \(\d{{4}}-\d\d-\d\d\)$', read(os.path.join(HERE, 'CHANGELOG.md')), re.M):
+        problems.append(f'CHANGELOG.md has no entry for {ver}')
+    if not re.search(rf'^## Tested\n\n{re.escape(ver)} was tested', read(os.path.join(HERE, 'README.md')), re.M):
+        problems.append(f"the README's Tested section doesn't name {ver}")
+    if f'\nTESTED\n{ver} was tested' not in read(os.path.join(HERE, 'README-release.txt')):
+        problems.append(f"README-release.txt's TESTED section doesn't name {ver}")
+    if problems:
+        sys.exit('nothing written:\n  ' + '\n  '.join(problems))
+    readme = read(os.path.join(HERE, 'README-release.txt')).format(name=NAME, version=ver)
     files = [
-        (f'{FOLDER}/{FOLDER}.dll', dll),
-        (f'{FOLDER}/{FOLDER}.ini', crlf(read(os.path.join(HERE, f'{FOLDER}.ini')))),
-        (f'{FOLDER}_README.txt', crlf(readme)),
-        ('LICENSE.txt', crlf(read(os.path.join(HERE, 'LICENSE')))),
-        ('THIRD-PARTY.md', crlf(third_party)),
+        ('EXTRACT_TO_GAME_FOLDER.txt', EXTRACT_NOTE),
+        ('Game/winmm.dll', loader_dll),
+        (f'Game/{BASE}.asi', dll),
+        (f'Game/{BASE}.ini', crlf(read(os.path.join(HERE, f'{BASE}.ini')))),
+        (f'Game/{BASE}_README.txt', crlf(readme)),
+        (f'Game/{BASE}_LICENSE.txt', crlf(read(os.path.join(HERE, 'LICENSE')))),
+        (f'Game/{BASE}_THIRD-PARTY.md', crlf(third_party)),
     ]
-    dst = os.path.join(outdir, f'{FOLDER}_{VERSION}.zip')
+    os.makedirs(outdir, exist_ok=True)
+    dst = os.path.join(outdir, f'{BASE}_{ver}.zip')
     with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        z.writestr(entry(f'{FOLDER}/', DIR_MODE), b'')
+        z.writestr(entry('Game/', DIR_MODE), b'')
         for path, data in files:
             z.writestr(entry(path, FILE_MODE), data, zipfile.ZIP_DEFLATED)
     back = zipfile.ZipFile(dst)
