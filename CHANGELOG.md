@@ -8,7 +8,7 @@
 - Changed: the zip now extracts straight into the game's folder. If you're updating, delete the old `DS2_GuardParry`
   folder (move your `DS2_GuardParry.ini` to the `Game` folder first if you've changed it), clear the
   `chainDInput8DLLPath` line in `modengine.ini`, and update your launch options on Linux or Steam Deck.
-- Added: the log says when an older Guard Parry is still running, and when nothing is keeping the game offline.
+- Added: the log says when an older Guard Parry is still running, and when Mod Engine's network block isn't on.
 
 ## 1.1 (2026-12-04)
 

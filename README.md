@@ -51,7 +51,7 @@ If the old version is left in place, it runs instead of the new one, and the new
 ## Playing offline
 
 This mod changes how combat works, and going online with it can get your account penalized. Keep Mod Engine's network
-block on (step 3 above). If nothing is keeping the game offline, `DS2_GuardParry.log` says so.
+block on (step 3 above). If it isn't on, `DS2_GuardParry.log` says so.
 
 It hasn't been tested with Seamless Co-op.
 

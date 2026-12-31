@@ -70,9 +70,9 @@ bool alone(bool first, const OtherCopy &other) {
     return true;
 }
 
-void warn_if_online(const game::Code &code) {
-    if (!network_blocked() && !code.offline_start)
-        modkit::log::line(1, "nothing found that keeps the game offline. Guard Parry is for offline play: see "
+void warn_if_online() {
+    if (!network_blocked())
+        modkit::log::line(1, "Mod Engine's network block isn't on. Guard Parry is for offline play: see "
                              "\"Playing offline\" in its readme");
 }
 
@@ -99,12 +99,12 @@ DWORD WINAPI worker(LPVOID) {
     QueryPerformanceCounter(&start);
     const game::Code code = game::find(exe);
     QueryPerformanceCounter(&end);
-    // after the search, since the offline warning needs what it found. one that Mod Engine chains is loaded by now: it
-    // is loaded while the process starts, before any thread runs.
+    // right before the hooks go in. one that Mod Engine chains is loaded by now: it is loaded while the process starts,
+    // before any thread runs.
     const OtherCopy other = find_other_copy(g_self, game_dir);
     if (!alone(first, other)) {
         // up to 1.1 there was no such warning
-        if (other.kind == OtherCopy::old) warn_if_online(code);
+        if (other.kind == OtherCopy::old) warn_if_online();
         return 0;
     }
     const uint32_t timestamp = modkit::pe_timestamp(exe);
@@ -120,7 +120,7 @@ DWORD WINAPI worker(LPVOID) {
     if (failed) modkit::log::line(1, "couldn't hook %s", failed);
     modkit::log::line(1, "parry window %s; guard recovery %s", failed ? "FAILED" : "on",
                       failed ? "FAILED" : !settings.lock ? "off (lock=0)" : "on");
-    warn_if_online(code);
+    warn_if_online();
     return 0;
 }
 

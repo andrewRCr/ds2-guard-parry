@@ -108,10 +108,4 @@ inline constexpr char kPadOfAnchor[] = "40 53 48 83 ec 20 48 8b 41 08 ba 01";
 inline constexpr uint16_t kPadOfMasked[] = {30, 47};
 inline constexpr Function kPadOf = function("the player's input", 69, 0x8379e3b527197c5cull, kPadOfMasked);
 
-// ---- staying offline ------------------------------------------------------------------------------------------------
-
-/// the title screen's login step (0xf9070) as DS2 Clean Launch's offline start leaves it: the jump past the offline
-/// branch, 74 12, is two no-ops
-inline constexpr char kOfflineStart[] = "80 b8 6e 13 00 00 00 90 90 c7 41 10 03 00 00 00";
-
 }  // namespace gp::pat

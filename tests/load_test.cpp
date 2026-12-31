@@ -206,7 +206,7 @@ static void stays_out_while_an_older_one_runs_and_says_what_to_delete() {
 static void warns_that_nothing_keeps_the_game_offline_while_an_older_one_runs() {
     Result r = load({"online", nullptr, {L"DS2_GuardParry\\DS2_GuardParry.dll", true, true}, CHAINED});
     CHECK(r.status == 0);
-    CHECK(has(r.log, "nothing found that keeps the game offline"));
+    CHECK(has(r.log, "Mod Engine's network block isn't on. Guard Parry is for offline play"));
 }
 
 static void goes_on_beside_an_older_one_not_loaded_but_says_to_delete_it() {
