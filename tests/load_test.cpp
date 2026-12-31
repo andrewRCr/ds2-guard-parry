@@ -4,8 +4,9 @@
 //
 //   load_test.exe --dll <DS2_GuardParry.asi> --ini <DS2_GuardParry.ini> [case ...]
 //
-// each case runs a copy of this program in a folder of its own, holding the DLL and the files the case writes. this
-// program isn't the game, so there the DLL must log its settings and change nothing.
+// each case runs a copy of this program in a folder of its own, holding the DLL and the files the case writes. the
+// folder's name isn't ASCII, as a player's may not be. this program isn't the game, so there the DLL must log its
+// settings and change nothing.
 
 #include <windows.h>
 #include <stdint.h>
@@ -75,7 +76,7 @@ static Result load(const Setup &setup) {
     if (!given || !MultiByteToWideChar(CP_ACP, 0, given, -1, dll, MAX_PATH)) return r;
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     GetTempPathW(MAX_PATH, temp);
-    _snwprintf(dir, MAX_PATH, L"%lsgp_test_%hs_%lu", temp, setup.name, GetCurrentProcessId());
+    _snwprintf(dir, MAX_PATH, L"%lsgp_test_\u8a66\u00e9_%hs_%lu", temp, setup.name, GetCurrentProcessId());
     _snwprintf(sub, MAX_PATH, L"%ls\\DS2_GuardParry", dir);
     CreateDirectoryW(dir, nullptr);
     CreateDirectoryW(sub, nullptr);
@@ -195,8 +196,16 @@ static void stays_out_while_an_older_one_runs_and_says_what_to_delete() {
     Result r = load({"older", nullptr, {L"DS2_GuardParry\\DS2_GuardParry.dll", true, true}, CHAINED});
     CHECK(r.status == 0);
     CHECK(has(r.log, "an older Guard Parry is running, so this one changed nothing. delete the older one, "));
+    CHECK(has(r.log, "gp_test_\xe8\xa9\xa6\xc3\xa9_older_"));  // the folder's name, in UTF-8
     CHECK(has(r.log, EMPTY_THE_LINE));
-    CHECK(!has(r.log, "timestamp"));  // it didn't go on to look at the game
+    CHECK(!has(r.log, "timestamp"));  // it went no further
+}
+
+// 1.1 has no such warning, and a player who updated has read that the log says so
+static void warns_that_nothing_keeps_the_game_offline_while_an_older_one_runs() {
+    Result r = load({"online", nullptr, {L"DS2_GuardParry\\DS2_GuardParry.dll", true, true}, CHAINED});
+    CHECK(r.status == 0);
+    CHECK(has(r.log, "nothing found that keeps the game offline"));
 }
 
 static void goes_on_beside_an_older_one_not_loaded_but_says_to_delete_it() {
@@ -222,6 +231,7 @@ static const modkit::test::Case CASES[] = {
     CASE(warns_about_values_it_doesnt_know),
     CASE(writes_no_log_with_log_0),
     CASE(stays_out_while_an_older_one_runs_and_says_what_to_delete),
+    CASE(warns_that_nothing_keeps_the_game_offline_while_an_older_one_runs),
     CASE(goes_on_beside_an_older_one_not_loaded_but_says_to_delete_it),
     CASE(of_two_copies_in_one_folder_the_second_stays_out_in_a_log_of_its_own),
 };

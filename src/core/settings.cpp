@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "arc-modkit/ini.h"
+#include "core/utf8.h"
 
 namespace gp {
 namespace {
@@ -22,7 +23,7 @@ int choice(const wchar_t *path, const wchar_t *key, const wchar_t *const *values
     if (i >= 0) return i;
     wchar_t text[32];
     GetPrivateProfileStringW(L"main", key, L"\x01", text, 32, path);  // \x01: there is no such line
-    if (text[0] != 1) snprintf(out, size, "%ls=%ls isn't %s; using standard", key, text, are);
+    if (text[0] != 1) snprintf(out, size, "%ls=%s isn't %s; using standard", key, Utf8(text).text, are);
     return 0;
 }
 

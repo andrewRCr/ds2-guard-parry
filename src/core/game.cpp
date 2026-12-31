@@ -13,6 +13,7 @@
 #include "arc-modkit/scan.h"
 #include "core/game_patterns.h"
 #include "core/rtti.h"
+#include "core/utf8.h"
 
 namespace gp::game {
 namespace {
@@ -49,7 +50,7 @@ struct Search {
         const DWORD flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
         if (GetModuleHandleExW(flags, (LPCWSTR)by, &m) && GetModuleFileNameW(m, path, MAX_PATH)) {
             const wchar_t *name = wcsrchr(path, L'\\');
-            fail("%s is already hooked by %ls", what, name ? name + 1 : path);
+            fail("%s is already hooked by %s", what, Utf8(name ? name + 1 : path).text);
         } else {
             fail("%s is already hooked by another mod", what);
         }

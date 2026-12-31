@@ -13,19 +13,25 @@
 
 using namespace gp;
 
-// the settings an ini with these lines under [main] gives
-static Settings read(const char *lines, UnknownValues *unknown) {
+// the settings an ini of these bytes gives
+static Settings read_file(const void *text, size_t n, UnknownValues *unknown) {
     wchar_t temp[MAX_PATH], path[MAX_PATH];
     GetTempPathW(MAX_PATH, temp);
     _snwprintf(path, MAX_PATH, L"%lsgp_settings_%lu.ini", temp, GetCurrentProcessId());
     HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
     DWORD w;
-    WriteFile(f, "[main]\r\n", 8, &w, nullptr);
-    WriteFile(f, lines, (DWORD)strlen(lines), &w, nullptr);
+    WriteFile(f, text, (DWORD)n, &w, nullptr);
     CloseHandle(f);
     const Settings s = read_settings(path, unknown);
     DeleteFileW(path);
     return s;
+}
+
+// the settings an ini with these lines under [main] gives
+static Settings read(const char *lines, UnknownValues *unknown) {
+    char text[256];
+    const int n = snprintf(text, sizeof text, "[main]\r\n%s", lines);
+    return read_file(text, (size_t)n, unknown);
 }
 
 static void a_missing_line_or_file_gives_the_default() {
@@ -54,6 +60,13 @@ static void a_value_it_doesnt_know_gives_the_default_and_is_named() {
     CHECK(!strcmp(u.mode, "mode=super isn't standard, plus or minus; using standard"));
 }
 
+static void a_value_that_isnt_ascii_is_named_in_utf8() {
+    UnknownValues u;
+    static constexpr wchar_t text[] = L"\ufeff[main]\r\nmode=\u8a66\r\n";  // saved as UTF-16
+    CHECK(read_file(text, sizeof text - 2, &u).mode == Mode::standard);
+    CHECK(!strcmp(u.mode, "mode=\xe8\xa9\xa6 isn't standard, plus or minus; using standard"));
+}
+
 static void an_empty_value_is_named_too() {
     UnknownValues u;
     read("parry_window=\r\n", &u);
@@ -71,6 +84,7 @@ static const modkit::test::Case CASES[] = {
     CASE(a_missing_line_or_file_gives_the_default),
     CASE(each_setting_is_read),
     CASE(a_value_it_doesnt_know_gives_the_default_and_is_named),
+    CASE(a_value_that_isnt_ascii_is_named_in_utf8),
     CASE(an_empty_value_is_named_too),
     CASE(values_are_named_as_the_ini_writes_them),
 };

@@ -4,7 +4,7 @@
 //
 // the parry window (parry_window.cpp), guard recovery (guard_recovery.cpp) and, with mode=plus and minus, what a
 // blocked hit takes (plus_minus.cpp), for the player's own character only. the start-up runs on a thread of its own: it
-// reads the settings, makes sure no other Guard Parry is running (leftover.cpp), finds the game's code (game.cpp) and
+// reads the settings, finds the game's code (game.cpp), makes sure no other Guard Parry is running (leftover.cpp) and
 // puts the hooks in place (install.cpp). everything it changes is only used in play, so it needs no early start. no
 // game files are replaced. log: DS2_GuardParry.log beside the DLL (log=1 or 2), rewritten at each launch.
 //
@@ -21,6 +21,7 @@
 #include "core/leftover.h"
 #include "core/offline.h"
 #include "core/settings.h"
+#include "core/utf8.h"
 
 #include <windows.h>
 #include <stdint.h>
@@ -50,22 +51,29 @@ void open_log(const wchar_t *dir, int level) {
 
 // whether this copy is the one to run; if it isn't, the log says what to delete
 bool alone(bool first, const OtherCopy &other) {
+    const Utf8 path(other.path);
     if (other.kind == OtherCopy::old) {
-        modkit::log::line(1, "an older Guard Parry is running, so this one changed nothing. delete the older one, %ls, "
-                             "and empty the chainDInput8DLLPath line in modengine.ini", other.path);
+        modkit::log::line(1, "an older Guard Parry is running, so this one changed nothing. delete the older one, %s, "
+                             "and empty the chainDInput8DLLPath line in modengine.ini", path.text);
         return false;
     }
     if (!first) {
         modkit::log::line(1, "a second copy of Guard Parry is running, so this one changed nothing. keep only one "
-                             "DS2_GuardParry.asi%s%ls", other.path[0] ? "; the other is " : "", other.path);
+                             "DS2_GuardParry.asi%s%s", path.text[0] ? "; the other is " : "", path.text);
         return false;
     }
     if (other.kind == OtherCopy::same)
-        modkit::log::line(1, "a second copy of Guard Parry is loaded and stays off: delete %ls", other.path);
+        modkit::log::line(1, "a second copy of Guard Parry is loaded and stays off: delete %s", path.text);
     if (other.kind == OtherCopy::waiting)
-        modkit::log::line(1, "an older Guard Parry is still installed: delete %ls, and empty the chainDInput8DLLPath "
-                             "line in modengine.ini", other.path);
+        modkit::log::line(1, "an older Guard Parry is still installed: delete %s, and empty the chainDInput8DLLPath "
+                             "line in modengine.ini", path.text);
     return true;
+}
+
+void warn_if_online(const game::Code &code) {
+    if (!network_blocked() && !code.offline_start)
+        modkit::log::line(1, "nothing found that keeps the game offline. Guard Parry is for offline play: see "
+                             "\"Playing offline\" in its readme");
 }
 
 DWORD WINAPI worker(LPVOID) {
@@ -84,7 +92,6 @@ DWORD WINAPI worker(LPVOID) {
     if (unknown.parry_window[0]) modkit::log::line(1, "%s", unknown.parry_window);
     if (unknown.mode[0]) modkit::log::line(1, "%s", unknown.mode);
     if (!modkit::ini::module_dir(nullptr, game_dir, 1024)) game_dir[0] = 0;
-    if (!alone(first, find_other_copy(g_self, game_dir))) return 0;
 
     auto *exe = (uint8_t *)GetModuleHandleW(nullptr);
     LARGE_INTEGER frequency, start, end;
@@ -92,6 +99,13 @@ DWORD WINAPI worker(LPVOID) {
     QueryPerformanceCounter(&start);
     const game::Code code = game::find(exe);
     QueryPerformanceCounter(&end);
+    // after the search, which takes a while: an older one that Mod Engine loaded meanwhile is seen, not hooked over
+    const OtherCopy other = find_other_copy(g_self, game_dir);
+    if (!alone(first, other)) {
+        // up to 1.1 there was no such warning
+        if (other.kind == OtherCopy::old) warn_if_online(code);
+        return 0;
+    }
     const uint32_t timestamp = modkit::pe_timestamp(exe);
     const char *why = code.why[0] ? code.why : settings.mode != Mode::standard ? code.damage_why : "";
     if (why[0]) {
@@ -105,9 +119,7 @@ DWORD WINAPI worker(LPVOID) {
     if (failed) modkit::log::line(1, "couldn't hook %s", failed);
     modkit::log::line(1, "parry window %s; guard recovery %s", failed ? "FAILED" : "on",
                       failed ? "FAILED" : !settings.lock ? "off (lock=0)" : "on");
-    if (!network_blocked() && !code.offline_start)
-        modkit::log::line(1, "nothing found that keeps the game offline. Guard Parry is for offline play: see "
-                             "\"Playing offline\" in its readme");
+    warn_if_online(code);
     return 0;
 }
 
