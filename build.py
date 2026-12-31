@@ -5,9 +5,9 @@
 #
 #   build.py <x86_64-w64-mingw32-clang++> [out dir]
 #
-# the compiler is llvm-mingw's (UCRT). out (default build/): DS2_GuardParry.dll, built from every .cpp under src/, with no
-# PE timestamp, so the same compiler gives the same bytes. it exports only what its source marks for export. prints its
-# size and sha256.
+# the compiler is llvm-mingw's (UCRT). out (default build/): DS2_GuardParry.asi, a DLL built from every .cpp under src/,
+# with no PE timestamp, so the same compiler gives the same bytes. it exports only what main.cpp marks for export.
+# prints its size and sha256.
 #
 # the sources are listed sorted by file name, not path: the order decides the functions' order in the DLL, so a file
 # moved between src/'s folders leaves the bytes unchanged. two sources with one name would make that order unclear,
@@ -23,7 +23,7 @@ SRC = os.path.join(HERE, 'src')
 CXXFLAGS = ['-std=c++20', '-fno-exceptions', '-fno-rtti', '-O2', '-Wall', '-Wextra', '-Wdocumentation', '-Werror',
             '-I', SRC]
 DLL_FLAGS = ['-shared', '-static', '-s', '-Wl,--no-insert-timestamp', '-Wl,--exclude-all-symbols']
-DLL = 'DS2_GuardParry.dll'
+DLL = 'DS2_GuardParry.asi'
 
 
 def cpp_files(src):

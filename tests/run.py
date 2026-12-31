@@ -7,7 +7,7 @@
 #
 # checks that src/arc-modkit/ is the copy its STAMP describes, that each setting in DS2_GuardParry.ini states the value
 # it ships and settings.h gives a missing line as its default, and that each header compiles on its own; builds
-# DS2_GuardParry.dll (build.py), a test program for each tests/core/<name>_test.cpp and
+# DS2_GuardParry.asi (build.py), a test program for each tests/core/<name>_test.cpp and
 # tests/features/<name>_test.cpp, and load_test.exe, into build/ (which Git ignores), and runs them. the tests run under
 # Wine when not on Windows (wine from PATH, or --wine; WINEPREFIX as set in the environment). --exe gives the game's own
 # DarkSoulsII.exe, for the cases that check the real game's code; without it those are skipped. one program can run by

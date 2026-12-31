@@ -1,159 +1,239 @@
 // SPDX-License-Identifier: MIT
 
-// load_test.cpp: tests of the built DLL, loaded as the game loads it
+// load_test.cpp: tests of the built DLL, loaded into another program as an ASI loader loads it
 //
-//   load_test.exe --dll <DS2_GuardParry.dll> --ini <DS2_GuardParry.ini> [case ...]
+//   load_test.exe --dll <DS2_GuardParry.asi> --ini <DS2_GuardParry.ini> [case ...]
 //
-// a child process of this program loads the DLL from a folder of its own, with the settings the case writes. this
+// each case runs a copy of this program in a folder of its own, holding the DLL and the files the case writes. this
 // program isn't the game, so there the DLL must log its settings and change nothing.
 
 #include <windows.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
 
 #include "arc-modkit/test.h"
 
-static wchar_t g_dll[MAX_PATH], g_ini[MAX_PATH];
+// a second copy of the DLL
+struct Second {
+    const wchar_t *path = nullptr;  // where, from the case's folder, or none
+    bool old = false;               // it stands in for 1.1: it lacks what tells 1.2 and later apart
+    bool loaded = false;            // it is loaded before the first
+};
 
-// load the DLL from a folder of its own holding the settings given (none if ini is null), in a child process of this
-// program, and read back its log. the child waits half a second for the DLL's start-up thread, then exits.
-// @return the child's exit status (0: it loaded the DLL and found DirectInput8Create), or -1 if it couldn't run;
-//         *exists says whether the DLL wrote a log file at all
-static int load_dll(const char *name, const char *ini, char *log, size_t size, bool *exists) {
-    wchar_t self[MAX_PATH], dir[MAX_PATH], path[MAX_PATH], cmd[3 * MAX_PATH];
-    log[0] = 0;
-    *exists = false;
+// what a case gives its folder
+struct Setup {
+    const char *name;            // the folder's, after the test's own
+    const char *ini = nullptr;   // the settings file's text, or none
+    Second second = {};          // a second copy of the DLL
+    const char *chain = nullptr; // the DLL that modengine.ini chains, or no modengine.ini
+};
+
+// what came of it
+struct Result {
+    int status = -1;        // the child's exit status (0: every check in host() passed), or -1 if it couldn't run
+    bool logged = false;    // the DLL wrote its log
+    char log[4096] = {};    // DS2_GuardParry.log
+    char log2[4096] = {};   // DS2_GuardParry_2.log
+};
+
+static bool write_file(const wchar_t *path, const void *data, size_t n) {
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    DWORD w = 0;
+    WriteFile(f, data, (DWORD)n, &w, nullptr);
+    CloseHandle(f);
+    return w == n;
+}
+
+static DWORD read_file(const wchar_t *path, void *out, size_t size) {
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    DWORD got = 0;
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    ReadFile(f, out, (DWORD)size, &got, nullptr);
+    CloseHandle(f);
+    return got;
+}
+
+// a copy of the DLL standing in for 1.1: the name that claims the process is another, which 1.1 doesn't have
+static bool write_old(const wchar_t *dll, const wchar_t *to) {
+    static uint8_t data[256 * 1024];
+    static constexpr wchar_t CLAIM[] = L"Local\\DS2_GuardParry_%lu";
+    const DWORD n = read_file(dll, data, sizeof data);
+    int found = 0;
+    for (DWORD i = 0; i + sizeof CLAIM <= n; i++)
+        if (!memcmp(data + i, CLAIM, sizeof CLAIM)) data[i + 2 * 6] = 'X', found++;
+    return found == 1 && write_file(to, data, n);
+}
+
+// run the copy of this program in the case's folder, and read back what the DLL logged
+static Result load(const Setup &setup) {
+    Result r;
+    wchar_t dll[MAX_PATH], self[MAX_PATH], temp[MAX_PATH], dir[MAX_PATH], sub[MAX_PATH], path[MAX_PATH],
+        cmd[3 * MAX_PATH];
+    const char *given = modkit::test::option("--dll");
+    if (!given || !MultiByteToWideChar(CP_ACP, 0, given, -1, dll, MAX_PATH)) return r;
     GetModuleFileNameW(nullptr, self, MAX_PATH);
-    GetTempPathW(MAX_PATH, path);
-    _snwprintf(dir, MAX_PATH, L"%lsgp_test_%hs_%lu", path, name, GetCurrentProcessId());
+    GetTempPathW(MAX_PATH, temp);
+    _snwprintf(dir, MAX_PATH, L"%lsgp_test_%hs_%lu", temp, setup.name, GetCurrentProcessId());
+    _snwprintf(sub, MAX_PATH, L"%ls\\DS2_GuardParry", dir);
     CreateDirectoryW(dir, nullptr);
-    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.dll", dir);
-    if (!CopyFileW(g_dll, path, FALSE)) return -1;
-    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.ini", dir);
-    DeleteFileW(path);
-    if (ini) {
-        HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-        DWORD w;
-        WriteFile(f, ini, (DWORD)strlen(ini), &w, nullptr);
-        CloseHandle(f);
+    CreateDirectoryW(sub, nullptr);
+    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.asi", dir);
+    if (!CopyFileW(dll, path, FALSE)) return r;
+    if (setup.second.path) {
+        _snwprintf(path, MAX_PATH, L"%ls\\%ls", dir, setup.second.path);
+        if (!(setup.second.old ? write_old(dll, path) : CopyFileW(dll, path, FALSE) != 0)) return r;
     }
-    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.log", dir);
-    DeleteFileW(path);
-    _snwprintf(cmd, 3 * MAX_PATH, L"\"%ls\" --host \"%ls\"", self, dir);
+    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.ini", dir);
+    if (setup.ini) write_file(path, setup.ini, strlen(setup.ini));
+    if (setup.chain) {
+        char text[200];
+        const int n = snprintf(text, sizeof text, "[misc]\r\nchainDInput8DLLPath=\"%s\"\r\n", setup.chain);
+        _snwprintf(path, MAX_PATH, L"%ls\\modengine.ini", dir);
+        write_file(path, text, (size_t)n);
+    }
+    _snwprintf(path, MAX_PATH, L"%ls\\host.exe", dir);
+    if (!CopyFileW(self, path, FALSE)) return r;
+    _snwprintf(cmd, 3 * MAX_PATH, L"\"%ls\" --host %ls", path,
+               setup.second.loaded ? setup.second.path : L"DS2_GuardParry.asi");
     STARTUPINFOW si = {};
     si.cb = sizeof si;
     PROCESS_INFORMATION pi;
-    if (!CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return -1;
+    if (!CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return r;
     DWORD status = (DWORD)-1;
     if (WaitForSingleObject(pi.hProcess, 10000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &status);
     CloseHandle(pi.hThread), CloseHandle(pi.hProcess);
-    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (f != INVALID_HANDLE_VALUE) {
-        DWORD got = 0;
-        *exists = true;
-        ReadFile(f, log, (DWORD)size - 1, &got, nullptr);
-        log[got] = 0;
-        CloseHandle(f);
+    r.status = (int)status;
+    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.log", dir);
+    r.logged = GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
+    read_file(path, r.log, sizeof r.log - 1);
+    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry_2.log", dir);
+    read_file(path, r.log2, sizeof r.log2 - 1);
+    static const wchar_t *const files[] = {
+        L"DS2_GuardParry.asi",   L"DS2_GuardParry.ini",   L"DS2_GuardParry.log",
+        L"DS2_GuardParry_2.log", L"DS2_GuardParry_b.asi", L"DS2_GuardParry\\DS2_GuardParry.dll",
+        L"modengine.ini",        L"host.exe",             L"DS2_GuardParry\\DS2_GuardParry.log",
+    };
+    for (const wchar_t *name : files) {
+        _snwprintf(path, MAX_PATH, L"%ls\\%ls", dir, name);
+        DeleteFileW(path);
     }
-    return (int)status;
+    RemoveDirectoryW(sub);
+    RemoveDirectoryW(dir);
+    return r;
 }
 
-static int host(const wchar_t *dir) {
-    wchar_t path[MAX_PATH];
-    _snwprintf(path, MAX_PATH, L"%ls\\DS2_GuardParry.dll", dir);
-    HMODULE m = LoadLibraryW(path);
-    if (!m) return 2;
-    if (!GetProcAddress(m, "DirectInput8Create")) return 3;
+// the child: load the DLL (the second copy before it, if one is named), check its one export, and give the DLLs'
+// threads half a second to log
+static int host(const char *first) {
+    if (strcmp(first, "DS2_GuardParry.asi")) {
+        if (!LoadLibraryA(first)) return 2;
+        Sleep(250);
+    }
+    HMODULE m = LoadLibraryW(L".\\DS2_GuardParry.asi");
+    if (!m) return 3;
+    const auto *b = (const uint8_t *)m;
+    const auto *nt = (const IMAGE_NT_HEADERS64 *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
+    const DWORD at = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
+    if (!at) return 4;
+    const auto *e = (const IMAGE_EXPORT_DIRECTORY *)(b + at);
+    if (e->NumberOfFunctions != 1 || e->NumberOfNames != 1) return 5;
+    // the export gives the system's DirectInput
+    using Create = HRESULT(WINAPI *)(HINSTANCE, DWORD, const GUID &, void **, void *);
+    static constexpr GUID DIRECT_INPUT_8W = {0xbf798031, 0x483a, 0x4da2, {0xaa, 0x99, 0x5d, 0x64, 0xed, 0x36, 0x97, 0}};
+    const auto create = (Create)(void *)GetProcAddress(m, "DirectInput8Create");
+    void *input = nullptr;
+    if (!create || create(GetModuleHandleW(nullptr), 0x0800, DIRECT_INPUT_8W, &input, nullptr) || !input) return 6;
     Sleep(500);
     return 0;
 }
 
-static void the_dll_logs_its_settings_and_changes_nothing_in_another_program() {
-    char log[4096];
-    bool exists;
-    const char *ini = "[main]\r\nparry_window=extended\r\nlock=0\r\nlog=2\r\n";
-    CHECK(load_dll("settings", ini, log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "Guard Parry 1.1 for DS2 SotFS: game timestamp ") != nullptr);
-    CHECK(strstr(log, "parry_window=extended lock=0 mode=standard log=2\n") != nullptr);
-    CHECK(strstr(log, "not the supported game version (timestamp 6322ef1d); nothing changed\n") != nullptr);
+static bool has(const char *log, const char *text) { return strstr(log, text) != nullptr; }
+
+static void logs_its_settings_and_changes_nothing_in_another_program() {
+    Result r = load({"settings", "[main]\r\nparry_window=extended\r\nlock=0\r\nmode=plus\r\nlog=2\r\n"});
+    CHECK(r.status == 0);
+    CHECK(has(r.log, "Guard Parry 1.2 for DS2 SotFS: parry_window=extended lock=0 mode=plus log=2\n"));
+    CHECK(has(r.log, "the game's class PlayerDamageActionCtrl not found (game timestamp "));
+    CHECK(has(r.log, "); nothing changed\n"));
+    CHECK(!has(r.log, "parry window on") && !has(r.log, "offline"));
 }
 
-// the settings file the release ships (DS2_GuardParry.ini in the project), read by the DLL as written
-static void the_shipped_settings_file_reads_as_the_defaults() {
-    if (!g_ini[0]) return modkit::test::skip("no --ini given");
+static void the_shipped_settings_are_the_defaults() {
     static char ini[4096];
-    HANDLE f = CreateFileW(g_ini, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    DWORD got = 0;
-    CHECK(f != INVALID_HANDLE_VALUE && ReadFile(f, ini, sizeof ini - 1, &got, nullptr) && got > 0);
-    if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
-    ini[got] = 0;
-    char log[4096];
-    bool exists;
-    CHECK(load_dll("shipped", ini, log, sizeof log, &exists) == 0 && exists);
-    CHECK(strstr(log, "parry_window=standard lock=1 mode=standard log=1\n") != nullptr);
-    CHECK(strstr(log, "isn't standard or extended") == nullptr && strstr(log, "isn't standard, plus or minus") == nullptr);
+    wchar_t path[MAX_PATH];
+    const char *given = modkit::test::option("--ini");
+    CHECK(given && MultiByteToWideChar(CP_ACP, 0, given, -1, path, MAX_PATH) && read_file(path, ini, sizeof ini - 1));
+    const Setup both[] = {{"shipped", ini}, {"noini"}};
+    for (const Setup &s : both) {
+        Result r = load(s);
+        CHECK(r.status == 0);
+        CHECK(has(r.log, ": parry_window=standard lock=1 mode=standard log=1\n") && !has(r.log, "isn't"));
+    }
 }
 
-static void the_dll_uses_its_defaults_without_a_settings_file() {
-    char log[4096];
-    bool exists;
-    CHECK(load_dll("defaults", nullptr, log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "parry_window=standard lock=1 mode=standard log=1\n") != nullptr);
-    CHECK(strstr(log, "isn't standard or extended") == nullptr);
+static void warns_about_values_it_doesnt_know() {
+    Result r = load({"unknown", "[main]\r\nparry_window=wide\r\nmode=super\r\n"});
+    CHECK(r.status == 0);
+    CHECK(has(r.log, "parry_window=wide isn't standard or extended; using standard\n"));
+    CHECK(has(r.log, "mode=super isn't standard, plus or minus; using standard\n"));
 }
 
-static void the_dll_warns_about_a_parry_window_value_it_doesnt_know() {
-    char log[4096];
-    bool exists;
-    CHECK(load_dll("badwindows", "[main]\r\nparry_window=wide\r\n", log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "parry_window=standard lock=1 mode=standard log=1\n") != nullptr);
-    CHECK(strstr(log, "parry_window=wide isn't standard or extended; using standard\n") != nullptr);
+static void writes_no_log_with_log_0() {
+    Result r = load({"nolog", "[main]\r\nlog=0\r\n"});
+    CHECK(r.status == 0);
+    CHECK(!r.logged && !r.log2[0]);
 }
 
-static void the_dll_writes_no_log_with_log_0() {
-    char log[4096];
-    bool exists;
-    CHECK(load_dll("nolog", "[main]\r\nlog=0\r\n", log, sizeof log, &exists) == 0);
-    CHECK(!exists);
+// 1.1's place in Mod Engine's chain, and how the log says to clear it
+static constexpr char CHAINED[] = "\\DS2_GuardParry\\DS2_GuardParry.dll";
+static constexpr char EMPTY_THE_LINE[] =
+    "\\DS2_GuardParry\\DS2_GuardParry.dll, and empty the chainDInput8DLLPath line in modengine.ini\n";
+
+static void stays_out_while_an_older_one_runs_and_says_what_to_delete() {
+    Result r = load({"older", nullptr, {L"DS2_GuardParry\\DS2_GuardParry.dll", true, true}, CHAINED});
+    CHECK(r.status == 0);
+    CHECK(has(r.log, "an older Guard Parry is running, so this one changed nothing. delete the older one, "));
+    CHECK(has(r.log, EMPTY_THE_LINE));
+    CHECK(!has(r.log, "timestamp"));  // it didn't go on to look at the game
 }
 
-static void the_dll_warns_about_an_empty_parry_window_value() {
-    char log[4096];
-    bool exists;
-    CHECK(load_dll("emptywindows", "[main]\r\nparry_window=\r\n", log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "parry_window= isn't standard or extended; using standard\n") != nullptr);
+static void goes_on_beside_an_older_one_not_loaded_but_says_to_delete_it() {
+    Result r = load({"waiting", nullptr, {L"DS2_GuardParry\\DS2_GuardParry.dll", true, false}, CHAINED});
+    CHECK(r.status == 0);
+    CHECK(has(r.log, "an older Guard Parry is still installed: delete "));
+    CHECK(has(r.log, EMPTY_THE_LINE));
+    CHECK(has(r.log, "timestamp"));
 }
 
-static void the_dll_reads_mode_and_warns_about_a_mode_it_doesnt_know() {
-    char log[4096];
-    bool exists;
-    CHECK(load_dll("modeplus", "[main]\r\nmode=plus\r\n", log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "parry_window=standard lock=1 mode=plus log=1\n") != nullptr);
-    CHECK(load_dll("modebad", "[main]\r\nmode=both\r\n", log, sizeof log, &exists) == 0);
-    CHECK(strstr(log, "mode=standard log=1\n") != nullptr);
-    CHECK(strstr(log, "mode=both isn't standard, plus or minus; using standard\n") != nullptr);
+static void of_two_copies_in_one_folder_the_second_stays_out_in_a_log_of_its_own() {
+    Result r = load({"twice", nullptr, {L"DS2_GuardParry_b.asi", false, true}});
+    CHECK(r.status == 0);
+    CHECK(has(r.log, "timestamp") && !has(r.log, "second copy"));
+    CHECK(has(r.log2, "a second copy of Guard Parry is running, so this one changed nothing. keep only one "
+                      "DS2_GuardParry.asi\n"));
+    CHECK(!has(r.log2, "timestamp"));
 }
 
 static const modkit::test::Case CASES[] = {
-    CASE(the_dll_logs_its_settings_and_changes_nothing_in_another_program),
-    CASE(the_shipped_settings_file_reads_as_the_defaults),
-    CASE(the_dll_uses_its_defaults_without_a_settings_file),
-    CASE(the_dll_warns_about_a_parry_window_value_it_doesnt_know),
-    CASE(the_dll_writes_no_log_with_log_0),
-    CASE(the_dll_warns_about_an_empty_parry_window_value),
-    CASE(the_dll_reads_mode_and_warns_about_a_mode_it_doesnt_know),
+    CASE(logs_its_settings_and_changes_nothing_in_another_program),
+    CASE(the_shipped_settings_are_the_defaults),
+    CASE(warns_about_values_it_doesnt_know),
+    CASE(writes_no_log_with_log_0),
+    CASE(stays_out_while_an_older_one_runs_and_says_what_to_delete),
+    CASE(goes_on_beside_an_older_one_not_loaded_but_says_to_delete_it),
+    CASE(of_two_copies_in_one_folder_the_second_stays_out_in_a_log_of_its_own),
 };
 
 int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "--host")) {
+        // the case's folder, where this copy is
         wchar_t dir[MAX_PATH];
-        MultiByteToWideChar(CP_ACP, 0, argv[2], -1, dir, MAX_PATH);
-        return host(dir);
-    }
-    for (int i = 1; i + 1 < argc; i++) {
-        if (!strcmp(argv[i], "--dll")) MultiByteToWideChar(CP_ACP, 0, argv[i + 1], -1, g_dll, MAX_PATH);
-        if (!strcmp(argv[i], "--ini")) MultiByteToWideChar(CP_ACP, 0, argv[i + 1], -1, g_ini, MAX_PATH);
+        GetModuleFileNameW(nullptr, dir, MAX_PATH);
+        *wcsrchr(dir, L'\\') = 0;
+        SetCurrentDirectoryW(dir);
+        return host(argv[2]);
     }
     return modkit::test::run(CASES, argc, argv);
 }

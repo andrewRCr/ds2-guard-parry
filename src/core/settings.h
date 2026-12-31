@@ -32,13 +32,13 @@ struct Settings {
 
 /// what the ini holds that isn't one of a setting's values, as the log puts it; empty for a setting that's fine or
 /// missing
-struct Unknown {
+struct UnknownValues {
     char parry_window[96] = {};  ///< for parry_window
     char mode[96] = {};          ///< for mode
 };
 
 /// the settings in the ini at path; anything missing or not a value keeps its default
-Settings read_settings(const wchar_t *path, Unknown *unknown);
+Settings read_settings(const wchar_t *path, UnknownValues *unknown);
 
 /// a setting's value as the ini writes it
 const char *name(ParryWindow w);

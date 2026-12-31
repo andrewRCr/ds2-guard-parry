@@ -125,6 +125,37 @@ struct FakeHit {
     uint32_t &d(uint64_t a) { return *(uint32_t *)a; }
 };
 
+// ---- memory standing in for the game --------------------------------------------------------------------------------
+
+/// a page of memory of its own, which code can run in
+struct CodePage {
+    uint8_t *base;
+    CodePage() { base = (uint8_t *)VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE); }
+    ~CodePage() { VirtualFree(base, 0, MEM_RELEASE); }
+};
+
+/// an image with the headers of a 64-bit exe and three empty sections: .text at 0x1000, .rdata at 0x3000 and .data
+/// at 0x4000
+struct MadeUpImage {
+    uint8_t *base;
+    MadeUpImage() {
+        base = (uint8_t *)VirtualAlloc(nullptr, 0x5000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        const uint32_t pe = 0x80;
+        memcpy(base + 0x3c, &pe, 4);
+        auto *nt = (IMAGE_NT_HEADERS64 *)(base + pe);
+        nt->FileHeader.NumberOfSections = 3;
+        nt->FileHeader.SizeOfOptionalHeader = sizeof nt->OptionalHeader;
+        IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(nt);
+        memcpy(s[0].Name, ".text", 6);
+        s[0].VirtualAddress = 0x1000, s[0].Misc.VirtualSize = 0x2000;
+        memcpy(s[1].Name, ".rdata", 7);
+        s[1].VirtualAddress = 0x3000, s[1].Misc.VirtualSize = 0x1000;
+        memcpy(s[2].Name, ".data", 6);
+        s[2].VirtualAddress = 0x4000, s[2].Misc.VirtualSize = 0x1000;
+    }
+    ~MadeUpImage() { VirtualFree(base, 0, MEM_RELEASE); }
+};
+
 // ---- the game's exe --------------------------------------------------------------------------------------------------
 
 /// where the exe is linked to load, which the pointers in a file mapped by hand are relative to

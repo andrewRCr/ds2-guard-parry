@@ -28,7 +28,7 @@ int choice(const wchar_t *path, const wchar_t *key, const wchar_t *const *values
 
 }  // namespace
 
-Settings read_settings(const wchar_t *path, Unknown *unknown) {
+Settings read_settings(const wchar_t *path, UnknownValues *unknown) {
     static constexpr const wchar_t *WINDOW_VALUES[] = {L"standard", L"extended"};
     static constexpr const wchar_t *MODE_VALUES[] = {L"standard", L"plus", L"minus"};
     Settings s;

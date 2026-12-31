@@ -3,7 +3,9 @@
 // game_state.h: the parts of the game's objects that Guard Parry reads and writes: a character, its guard and its
 // input, and a hit on it
 //
-// the offsets were found by reverse engineering, since the structures have no names in the exe
+// the offsets were found by reverse engineering, since the structures have no names in the exe. each is one that a
+// function in game_patterns.h uses, and those are checked whole before anything is changed; GUARD_TRACK, which only the
+// log uses, is the exception.
 
 #pragma once
 

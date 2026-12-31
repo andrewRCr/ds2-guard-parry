@@ -160,21 +160,22 @@ const char *install(const game::Code &code, const Settings &settings) {
     g_settings = settings;
     g_pad_manipulator = code.pad_manipulator;
     QueryPerformanceFrequency(&g_frequency);
-    o_player_update = (PlayerUpdate)code.update;
+    o_player_update = (PlayerUpdate)code.update.fn;
     o_map = (MapInput)code.map;
-    o_hit_check = (HitCheck)code.hit_check;
-    o_damage = (Damage)code.damage;
-    g_guard_check = (parry_window::GuardCheck)code.guard_check;
+    o_hit_check = (HitCheck)code.hit.fn;
+    o_damage = (Damage)code.damage.fn;
+    g_guard_check = (parry_window::GuardCheck)code.guard;
     // the hit check comes first: a window without it would turn some blocks into hits. a slot is swapped only while it
     // holds the game's own function, so another mod's hook stays in place, and of two Guard Parrys starting at once
     // only one gets past the first.
-    if (!modkit::swap_slot(code.hit_slot, (const void *)h_hit_check, code.hit_check)) return "the hit check";
+    if (!modkit::swap_slot(code.hit.at, (const void *)h_hit_check, code.hit.fn)) return "the hit check";
     if (settings.mode != Mode::standard &&
-        !modkit::swap_slot(code.damage_slot, (const void *)h_damage, code.damage))
+        !modkit::swap_slot(code.damage.at, (const void *)h_damage, code.damage.fn))
         return "the damage record";
     if (!calls(code.map_call, code.map) || !modkit::redirect_call(code.map_call, (const void *)h_map))
         return "the input mapping";
-    if (!modkit::swap_slot(code.update_slot, (const void *)h_player_update, code.update)) return "the player's update";
+    if (!modkit::swap_slot(code.update.at, (const void *)h_player_update, code.update.fn))
+        return "the player's update";
     return nullptr;
 }
 
