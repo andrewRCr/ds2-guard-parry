@@ -29,7 +29,7 @@ struct Search {
     uint64_t loaded_at;
     uint32_t text_size, rdata_size;
     modkit::scan::Found found[ANCHORS];
-    char *why;  // 128 bytes
+    char *why;  // 256 bytes
 
     bool in_text(const uint8_t *p, size_t n) const {
         return p >= text && p < text + text_size && n <= (size_t)(text + text_size - p);
@@ -38,7 +38,7 @@ struct Search {
     __attribute__((format(printf, 2, 3))) bool fail(const char *format, ...) const {
         va_list ap;
         va_start(ap, format);
-        vsnprintf(why, 128, format, ap);
+        vsnprintf(why, 256, format, ap);
         va_end(ap);
         return false;
     }

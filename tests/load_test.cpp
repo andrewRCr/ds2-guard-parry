@@ -115,6 +115,7 @@ static Result load(const Setup &setup) {
         L"DS2_GuardParry.asi",   L"DS2_GuardParry.ini",   L"DS2_GuardParry.log",
         L"DS2_GuardParry_2.log", L"DS2_GuardParry_b.asi", L"DS2_GuardParry\\DS2_GuardParry.dll",
         L"modengine.ini",        L"host.exe",             L"DS2_GuardParry\\DS2_GuardParry.log",
+        L"DS2_GuardParry\\DS2_GuardParry.asi",
     };
     for (const wchar_t *name : files) {
         _snwprintf(path, MAX_PATH, L"%ls\\%ls", dir, name);
@@ -225,6 +226,13 @@ static void of_two_copies_in_one_folder_the_second_stays_out_in_a_log_of_its_own
     CHECK(!has(r.log2, "timestamp"));
 }
 
+static void a_copy_that_stays_out_leaves_the_usual_log_to_the_one_that_runs() {
+    Result r = load({"apart", nullptr, {L"DS2_GuardParry\\DS2_GuardParry.asi", false, true}});
+    CHECK(r.status == 0);
+    CHECK(!r.logged && has(r.log2, "a second copy of Guard Parry is running"));
+    CHECK(has(r.log2, "; the other is ") && has(r.log2, "\\DS2_GuardParry\\DS2_GuardParry.asi\n"));
+}
+
 static const modkit::test::Case CASES[] = {
     CASE(logs_its_settings_and_changes_nothing_in_another_program),
     CASE(the_shipped_settings_are_the_defaults),
@@ -234,6 +242,7 @@ static const modkit::test::Case CASES[] = {
     CASE(warns_that_nothing_keeps_the_game_offline_while_an_older_one_runs),
     CASE(goes_on_beside_an_older_one_not_loaded_but_says_to_delete_it),
     CASE(of_two_copies_in_one_folder_the_second_stays_out_in_a_log_of_its_own),
+    CASE(a_copy_that_stays_out_leaves_the_usual_log_to_the_one_that_runs),
 };
 
 int main(int argc, char **argv) {

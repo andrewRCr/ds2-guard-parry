@@ -36,15 +36,15 @@ using DI8Create = HRESULT(WINAPI *)(HINSTANCE, DWORD, REFIID, LPVOID *, void *);
 
 HMODULE g_self;
 
-// the log beside the DLL. a second Guard Parry in the same folder may hold it, and then the lines go to one of their
-// own rather than nowhere.
-void open_log(const wchar_t *dir, int level) {
+// the log beside the DLL. a copy that stays off (not first) writes one of its own, so the usual one is always the
+// running copy's; and so does this one if a version before 1.2 in the same folder holds it.
+void open_log(const wchar_t *dir, int level, bool first) {
     wchar_t path[1100];
     modkit::log::Options lo;
     lo.path = path;
     lo.level = level;
     _snwprintf(path, 1100, L"%lsDS2_GuardParry.log", dir);
-    if (modkit::log::open(lo) || level < 1) return;
+    if ((first && modkit::log::open(lo)) || level < 1) return;
     _snwprintf(path, 1100, L"%lsDS2_GuardParry_2.log", dir);
     modkit::log::open(lo);
 }
@@ -86,7 +86,7 @@ DWORD WINAPI worker(LPVOID) {
     UnknownValues unknown;
     _snwprintf(path, 1100, L"%lsDS2_GuardParry.ini", dir);
     if (found) settings = read_settings(path, &unknown);
-    open_log(dir, found ? settings.log : 0);
+    open_log(dir, found ? settings.log : 0, first);
     modkit::log::line(1, "Guard Parry %s for DS2 SotFS: parry_window=%s lock=%d mode=%s log=%d", VERSION,
                       name(settings.parry_window), settings.lock, name(settings.mode), settings.log);
     if (unknown.parry_window[0]) modkit::log::line(1, "%s", unknown.parry_window);
@@ -99,7 +99,8 @@ DWORD WINAPI worker(LPVOID) {
     QueryPerformanceCounter(&start);
     const game::Code code = game::find(exe);
     QueryPerformanceCounter(&end);
-    // after the search, which takes a while: an older one that Mod Engine loaded meanwhile is seen, not hooked over
+    // after the search, since the offline warning needs what it found. one that Mod Engine chains is loaded by now: it
+    // is loaded while the process starts, before any thread runs.
     const OtherCopy other = find_other_copy(g_self, game_dir);
     if (!alone(first, other)) {
         // up to 1.1 there was no such warning

@@ -65,6 +65,11 @@ static void a_value_that_isnt_ascii_is_named_in_utf8() {
     static constexpr wchar_t text[] = L"\ufeff[main]\r\nmode=\u8a66\r\n";  // saved as UTF-16
     CHECK(read_file(text, sizeof text - 2, &u).mode == Mode::standard);
     CHECK(!strcmp(u.mode, "mode=\xe8\xa9\xa6 isn't standard, plus or minus; using standard"));
+    // the longest value it reads, 31 characters, leaves room for the rest of the line
+    wchar_t longest[64] = L"\ufeff[main]\r\nparry_window=";
+    for (int i = 0; i < 31; i++) wcscat(longest, L"\u8a66");
+    read_file(longest, wcslen(longest) * 2, &u);
+    CHECK(strlen(u.parry_window) == 149 && strstr(u.parry_window, " isn't standard or extended; using standard"));
 }
 
 static void an_empty_value_is_named_too() {
