@@ -13,8 +13,8 @@
 
 #include "game.hpp"
 #include "hit.hpp"
-#include "modkit/log.hpp"
-#include "modkit/mem.hpp"
+#include "arc-modkit/log.h"
+#include "arc-modkit/mem.h"
 #include "rules.hpp"
 
 #include <stdint.h>

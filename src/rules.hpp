@@ -10,7 +10,7 @@
 #pragma once
 
 #include "game.hpp"
-#include "modkit/log.hpp"
+#include "arc-modkit/log.h"
 
 #include <stddef.h>
 #include <stdint.h>

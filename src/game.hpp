@@ -8,8 +8,8 @@
 
 #pragma once
 
-#include "modkit/check.hpp"
-#include "modkit/mem.hpp"
+#include "arc-modkit/check.h"
+#include "arc-modkit/mem.h"
 
 #include <stdint.h>
 

@@ -33,12 +33,12 @@
 #include "effects.hpp"
 #include "game.hpp"
 #include "hit.hpp"
-#include "modkit/check.hpp"
-#include "modkit/hook.hpp"
-#include "modkit/ini.hpp"
-#include "modkit/log.hpp"
-#include "modkit/mem.hpp"
-#include "modkit/patch.hpp"
+#include "arc-modkit/check.h"
+#include "arc-modkit/hook.h"
+#include "arc-modkit/ini.h"
+#include "arc-modkit/log.h"
+#include "arc-modkit/mem.h"
+#include "arc-modkit/patch.h"
 #include "rules.hpp"
 
 #include <windows.h>
