@@ -33,7 +33,7 @@ To check that it's working, start the game, then look in the Game folder for DS2
 
 Already have a winmm.dll, or an ASI loader? The included winmm.dll is Ultimate ASI Loader, which starts this mod. If
 another mod already gave you that loader, you only need one copy: keep the newer one. If your winmm.dll is something
-else, keep it and rename the included one to xinput1_3.dll; on Linux, use that name in the launch options.
+else, Guard Parry can't be used together with that mod.
 
 UPDATING FROM 1.1 OR EARLIER
 Mod Engine no longer loads Guard Parry, and its files are now in the Game folder itself.
