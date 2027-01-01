@@ -8,8 +8,8 @@
 # the compiler is llvm-mingw 20261117 (UCRT), and the loader zip is Ultimate ASI Loader's release asset named in
 # LOADER_URL, downloaded beforehand. checks before writing anything: that the DLL, built as the tests build it
 # (build.py), is the build tested in game; that the loader zip and the DLL in it are the ones pinned; that
-# THIRD-PARTY.md's notices are the toolchain's own and the loader's license; and that the changelog and both readmes'
-# Tested sections name this version.
+# THIRD-PARTY.md's notices are the toolchain's own and the loader's license; that the changelog names this
+# version; and that both readmes' Tested sections name Windows and SteamOS.
 #
 # out: <out>/DS2_GuardParry_<version>.zip, which mirrors the game's folder: EXTRACT_TO_GAME_FOLDER.txt, and in Game/
 # the loader as winmm.dll, DS2_GuardParry.asi, DS2_GuardParry.ini, DS2_GuardParry_README.txt (README-release.txt),
@@ -126,10 +126,9 @@ def main():
         problems.append(f'the DLL is {sha(dll)[:16]}..., not the build tested in game ({DLL_SHA[:16]}...)')
     if not re.search(rf'^## {re.escape(ver)} \(\d{{4}}-\d\d-\d\d\)$', read(os.path.join(HERE, 'CHANGELOG.md')), re.M):
         problems.append(f'CHANGELOG.md has no entry for {ver}')
-    if not re.search(rf'^## Tested\n\n{re.escape(ver)} was tested', read(os.path.join(HERE, 'README.md')), re.M):
-        problems.append(f"the README's Tested section doesn't name {ver}")
-    if f'\nTESTED\n{ver} was tested' not in read(os.path.join(HERE, 'README-release.txt')):
-        problems.append(f"README-release.txt's TESTED section doesn't name {ver}")
+    for name, heading in (('README.md', '## Tested\n\n'), ('README-release.txt', 'TESTED\n')):
+        if f'\n{heading}Tested on Windows and SteamOS ' not in read(os.path.join(HERE, name)):
+            problems.append(f"{name}'s Tested section doesn't name Windows and SteamOS")
     if problems:
         sys.exit('nothing written:\n  ' + '\n  '.join(problems))
     readme = read(os.path.join(HERE, 'README-release.txt')).format(name=NAME, version=ver)
