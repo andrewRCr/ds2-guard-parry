@@ -30,7 +30,7 @@ from build import build   # noqa: E402  the tests' build, so the release is the 
 
 NAME = 'Guard Parry'
 BASE = 'DS2_GuardParry'
-DLL_SHA = 'ce6267fd564c822c0b745e933f9204a0dce23deab87fd51a247a46e5a3ed8af3'  # 1.2
+DLL_SHA = '3088e450b9618a0099b220c4a4eeac010745c9d9c89463b105bf1cc22e5d0c6f'  # 1.2.1
 # Ultimate ASI Loader, bundled as winmm.dll: its release asset, the DLL in it, and its license (its repository's
 # `license` at the release's tag), the text THIRD-PARTY.md's third notice must hold
 LOADER_URL = ('https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v10.1.2/'
