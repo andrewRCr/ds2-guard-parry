@@ -1,3 +1,3 @@
-arc-modkit 0.5.0
-sha256 60dd90cc8fdac9249723ab932f7e659422e1fa3cd3ad114a7e8c723e0c850d24
+arc-modkit 0.6.0
+sha256 704ec6269a7124a1085ae86a96f541e560c0ed0f826b264b3692d28955c026c3
 A copy of arc-modkit (README.md), written by its sync tool: change arc-modkit itself, then copy it again.
