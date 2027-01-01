@@ -2,9 +2,9 @@
 
 ## 1.2.1 (2026-12-31)
 
-- Changed: Mod Engine is now optional if you use DS2 Clean Launch. Its offline start counts as keeping the game offline,
-  as Mod Engine's network block does.
-- Changed: the log says whether each of the two is on, and warns when neither is.
+- Changed: Guard Parry now keeps the game offline itself, so it no longer needs Mod Engine or any other mod. Steam and
+  other mods keep their connections. To play online, remove Guard Parry first.
+- Changed: the log says whether the game is kept offline.
 
 ## 1.2 (2026-12-31)
 

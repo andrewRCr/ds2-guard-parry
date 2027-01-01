@@ -11,31 +11,20 @@ Turns the first moments of raising your guard into a parry.
   physical damage and only a quarter of its elemental damage. Minus gives the same blocks without the parry.
 
 It works on controller and keyboard, with any key bindings, and with a shield in either hand or held in both. No game
-files are replaced, and your save isn't touched. It's for offline play only.
+files are replaced, and your save isn't touched. It's for offline play only, and keeps the game offline while it's
+installed.
 
 INSTALL
 You need the Steam version of Scholar of the First Sin (not the original Dark Souls II), on Windows, or on Linux or
-Steam Deck through Proton. You also need one of these, to keep the game offline:
-
-- Mod Engine 0.1.16 or 0.1.13, with its network block on. It cuts off the game's network.
-- DS2 Clean Launch (https://github.com/andrewRCr/ds2-clean-launch), with its offline start left on. It has the game
-  skip logging in to its server.
+Steam Deck through Proton. No other mod is needed.
 
 1. Extract the zip into the game's folder, so that its Game folder merges with the game's. In Steam, right-click the
    game and choose Manage, then Browse local files, to find it.
-2. Set up one of the two:
-   - Mod Engine. If you don't have it yet, put its dinput8.dll and modengine.ini in the Game folder. Then add these two
-     lines at the end of modengine.ini. If it already has an [online] section, set blockNetworkAccess=1 there instead.
-
-         [online]
-         blockNetworkAccess=1
-
-   - DS2 Clean Launch. Install it as its readme says. It comes with the same winmm.dll, and you only need one copy.
-3. On Linux or Steam Deck, set the game's launch options to WINEDLLOVERRIDES="winmm=n,b" %command%. If you use Mod
+2. On Linux or Steam Deck, set the game's launch options to WINEDLLOVERRIDES="winmm=n,b" %command%. If you use Mod
    Engine, make that WINEDLLOVERRIDES="dinput8,winmm=n,b" %command%.
 
-To check that it's working, start the game, then look in the Game folder for DS2_GuardParry.log. It should say
-"parry window on; guard recovery on", then that Mod Engine's network block or DS2 Clean Launch's offline start is on.
+To check that it's working, start the game, then look in the Game folder for DS2_GuardParry.log. It should say "the game
+is kept offline" and "parry window on; guard recovery on".
 
 Already have a winmm.dll, or an ASI loader? The included winmm.dll is Ultimate ASI Loader, which starts this mod. If
 another mod already gave you that loader, you only need one copy: keep the newer one. No other Dark Souls II mod is
@@ -54,12 +43,13 @@ Mod Engine no longer loads Guard Parry, and its files are now in the Game folder
 If the old version is left in place, it runs instead of the new one, and the new one's log says what to delete.
 
 PLAYING OFFLINE
-This mod changes how combat works, and going online with it can get your account penalized. Keep Mod Engine's network
-block or DS2 Clean Launch's offline start on, or both.
+This mod changes how combat works, and going online with it can get your account penalized. So while it's installed, the
+game can't connect to its server. Steam and other mods keep their connections.
 
-Either is enough. Mod Engine's block is the stricter of the two: it cuts off the game's network altogether, where Clean
-Launch leaves it on but has the game skip its login. If neither is on, DS2_GuardParry.log says so, but Guard Parry
-still runs.
+The game still tries to connect at the title screen, and says that it can't. That's expected, and DS2 Clean Launch
+(https://github.com/andrewRCr/ds2-clean-launch) skips it.
+
+To play online, remove Guard Parry first.
 
 It hasn't been tested with Seamless Co-op.
 
@@ -100,16 +90,16 @@ COMPATIBILITY
   raise gets guard recovery but no parry window.
 - It works alongside DS2 Clean Launch, a mod in Mod Engine's chainDInput8DLLPath line and dxgi.dll renderers.
 - If another mod has already changed the same part of the game, Guard Parry stays off and its log says so.
-- With its network block on, Mod Engine makes the game crash as it quits to the desktop. That happens with or without
-  Guard Parry, and DS2 Clean Launch fixes it.
+- With its network block on, Mod Engine makes the game crash as it quits to the desktop. Guard Parry doesn't need that
+  block, and DS2 Clean Launch fixes the crash.
 
 UNINSTALL
 Delete the DS2_GuardParry files from the Game folder. If no other mod needs them, remove winmm.dll and its launch
 option too.
 
 TESTED
-1.2.1 was tested on Windows and SteamOS with the Steam version of the game and Mod Engine 0.1.16's network block on, both
-alongside DS2 Clean Launch and with no other mods.
+1.2.1 was tested on Windows and SteamOS with the Steam version of the game: with Mod Engine 0.1.16 and DS2 Clean Launch
+1.2, and with no other mods.
 
 CREDITS AND LICENSE
 Loaded by Ultimate ASI Loader (ThirteenAG, MIT), included as winmm.dll. SilkySouls2 (borgCode, MIT) gave the starting
