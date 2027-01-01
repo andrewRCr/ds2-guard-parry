@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 (2026-12-31)
+
+- Changed: Mod Engine is now optional if you use DS2 Clean Launch. Its offline start counts as keeping the game offline,
+  as Mod Engine's network block does.
+- Changed: the log says whether each of the two is on, and warns when neither is.
+
 ## 1.2 (2026-12-31)
 
 - Changed: Guard Parry now comes with its own loader, Ultimate ASI Loader, as `winmm.dll`. It no longer uses Mod
