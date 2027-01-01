@@ -33,8 +33,8 @@ To check that it's working, start the game, then look in the `Game` folder for `
 "parry window on; guard recovery on".
 
 **Already have a `winmm.dll`, or an ASI loader?** The included `winmm.dll` is Ultimate ASI Loader, which starts this
-mod. If another mod already gave you that loader, you only need one copy: keep the newer one. If your `winmm.dll` is
-something else, Guard Parry can't be used together with that mod.
+mod. If another mod already gave you that loader, you only need one copy: keep the newer one. No other Dark
+Souls II mod is known to use that name for anything else.
 
 ## Updating from 1.1 or earlier
 
