@@ -4,7 +4,7 @@
 //
 // the parry window (parry_window.cpp), guard recovery (guard_recovery.cpp) and, with mode=plus and minus, what a
 // blocked hit takes (plus_minus.cpp), for the player's own character only. the start-up runs on a thread of its own: it
-// reads the settings, keeps the game offline (offline.cpp), finds the game's code (game.cpp), makes sure no other Guard
+// reads the settings, finds the game's code (game.cpp), keeps the game offline (offline.cpp), makes sure no other Guard
 // Parry is running (leftover.cpp) and puts the hooks in place (install.cpp). everything it changes is only used at the
 // title screen or in play, so it needs no early start. no game files are replaced. log: DS2_GuardParry.log beside the
 // DLL (log=1 or 2), rewritten at each launch.
@@ -54,12 +54,12 @@ void open_log(const wchar_t *dir, int level, bool first) {
 bool alone(bool first, const OtherCopy &other) {
     const Utf8 path(other.path);
     if (other.kind == OtherCopy::old) {
-        modkit::log::line(1, "an older Guard Parry is running, so this one changed nothing. delete the older one, %s, "
-                             "and empty the chainDInput8DLLPath line in modengine.ini", path.text);
+        modkit::log::line(1, "an older Guard Parry is running, so this one only keeps the game offline. delete the "
+                             "older one, %s, and empty the chainDInput8DLLPath line in modengine.ini", path.text);
         return false;
     }
     if (!first) {
-        modkit::log::line(1, "a second copy of Guard Parry is running, so this one changed nothing. keep only one "
+        modkit::log::line(1, "a second copy of Guard Parry is running, so this one stays off. keep only one "
                              "DS2_GuardParry.asi%s%s", path.text[0] ? "; the other is " : "", path.text);
         return false;
     }
@@ -71,8 +71,8 @@ bool alone(bool first, const OtherCopy &other) {
     return true;
 }
 
-// this process is the game, by its file's name: the loader starts in other programs in its folder too
-bool in_game() {
+// this process has the game's file name
+bool named_as_game() {
     wchar_t path[1024];
     const DWORD n = GetModuleFileNameW(nullptr, path, 1024);
     if (!n || n >= 1024) return false;
@@ -97,14 +97,15 @@ DWORD WINAPI worker(LPVOID) {
     if (unknown.mode[0]) modkit::log::line(1, "%s", unknown.mode);
     if (!modkit::ini::module_dir(nullptr, game_dir, 1024)) game_dir[0] = 0;
 
-    // before anything else, and whatever comes of the rest: an older Guard Parry that runs instead doesn't do it
     auto *exe = (uint8_t *)GetModuleHandleW(nullptr);
-    if (in_game()) keep_offline(exe);
     LARGE_INTEGER frequency, start, end;
     QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&start);
     const game::Code code = game::find(exe);
     QueryPerformanceCounter(&end);
+    // only in the game, by its name or its code: the loader starts in other programs in its folder too. and whatever
+    // comes of the rest, since an older Guard Parry that runs instead doesn't do it
+    if (named_as_game() || !code.why[0]) keep_offline(exe);
     // right before the hooks go in. one that Mod Engine chains is loaded by now: it is loaded while the process starts,
     // before any thread runs.
     const OtherCopy other = find_other_copy(g_self, game_dir);
@@ -112,7 +113,7 @@ DWORD WINAPI worker(LPVOID) {
     const uint32_t timestamp = modkit::pe_timestamp(exe);
     const char *why = code.why[0] ? code.why : settings.mode != Mode::standard ? code.damage_why : "";
     if (why[0]) {
-        modkit::log::line(1, "%s (game timestamp %08x); nothing changed", why, timestamp);
+        modkit::log::line(1, "%s (game timestamp %08x); no parry window or guard recovery", why, timestamp);
         return 0;
     }
     modkit::log::line(1, "game timestamp %08x%s, searched in %.1f ms", timestamp,

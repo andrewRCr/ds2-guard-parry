@@ -35,7 +35,7 @@ struct Setup {
 
 // what came of it
 struct Result {
-    int status = -1;        // the child's exit status: 0 or BLOCKED if every check in host() passed, -1 if it didn't run
+    int status = -1;        // the child's exit status: 0 or BLOCKED if host()'s checks passed, -1 if it didn't run
     bool logged = false;    // the DLL wrote its log
     char log[4096] = {};    // DS2_GuardParry.log
     char log2[4096] = {};   // DS2_GuardParry_2.log
@@ -167,7 +167,7 @@ static void logs_its_settings_and_changes_nothing_in_another_program() {
     CHECK(r.status == 0);
     CHECK(has(r.log, "Guard Parry 1.2.1 for DS2 SotFS: parry_window=extended lock=0 mode=plus log=2\n"));
     CHECK(has(r.log, "the game's class PlayerDamageActionCtrl not found (game timestamp "));
-    CHECK(has(r.log, "); nothing changed\n"));
+    CHECK(has(r.log, "); no parry window or guard recovery\n"));
     CHECK(!has(r.log, "parry window on") && !has(r.log, "offline"));
 }
 
@@ -205,7 +205,8 @@ static constexpr char EMPTY_THE_LINE[] =
 static void stays_out_while_an_older_one_runs_and_says_what_to_delete() {
     Result r = load({"older", nullptr, {L"DS2_GuardParry\\DS2_GuardParry.dll", true, true}, CHAINED});
     CHECK(r.status == 0);
-    CHECK(has(r.log, "an older Guard Parry is running, so this one changed nothing. delete the older one, "));
+    CHECK(has(r.log, "an older Guard Parry is running, so this one only keeps the game offline. "
+                     "delete the older one, "));
     CHECK(has(r.log, "gp_test_\xe8\xa9\xa6\xc3\xa9_older_"));  // the folder's name, in UTF-8
     CHECK(has(r.log, EMPTY_THE_LINE));
     CHECK(!has(r.log, "timestamp"));  // it went no further
@@ -215,7 +216,7 @@ static void keeps_the_game_offline_even_where_it_finds_nothing_to_change() {
     Result r = load({"offline", nullptr, {}, nullptr, L"DarkSoulsII.exe"});
     CHECK(r.status == BLOCKED);
     CHECK(has(r.log, "the game is kept offline (its own connections, 1 of 1 refused)\n"));
-    CHECK(has(r.log, "; nothing changed\n"));
+    CHECK(has(r.log, "; no parry window or guard recovery\n"));
 }
 
 static void keeps_the_game_offline_while_an_older_one_runs() {
@@ -223,7 +224,7 @@ static void keeps_the_game_offline_while_an_older_one_runs() {
                      L"DarkSoulsII.exe"});
     CHECK(r.status == BLOCKED);
     CHECK(has(r.log, "the game is kept offline (its own connections, 1 of 1 refused)\n"));
-    CHECK(has(r.log, "an older Guard Parry is running, so this one changed nothing."));
+    CHECK(has(r.log, "an older Guard Parry is running, so this one only keeps the game offline."));
 }
 
 static void goes_on_beside_an_older_one_not_loaded_but_says_to_delete_it() {
@@ -238,7 +239,7 @@ static void of_two_copies_in_one_folder_the_second_stays_out_in_a_log_of_its_own
     Result r = load({"twice", nullptr, {L"DS2_GuardParry_b.asi", false, true}});
     CHECK(r.status == 0);
     CHECK(has(r.log, "timestamp") && !has(r.log, "second copy"));
-    CHECK(has(r.log2, "a second copy of Guard Parry is running, so this one changed nothing. keep only one "
+    CHECK(has(r.log2, "a second copy of Guard Parry is running, so this one stays off. keep only one "
                       "DS2_GuardParry.asi\n"));
     CHECK(!has(r.log2, "timestamp"));
 }
