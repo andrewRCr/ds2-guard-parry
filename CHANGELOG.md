@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.1 (2026-12-31)
+## 1.2.1 (2027-01-01)
 
 - Changed: Guard Parry now keeps the game offline itself, so it no longer needs Mod Engine or any other mod. Steam and
   other mods keep their connections. To play online, remove Guard Parry first.
