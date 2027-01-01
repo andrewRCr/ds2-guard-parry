@@ -121,7 +121,8 @@ def main():
         with open(path, encoding='utf-8') as f:
             compiled_in = set(re.findall(r'^#include "((?:core|features)/\w+\.cpp)"', f.read(), re.M))
         linked = [o for src, o in sources.items() if src not in compiled_in] if test != 'load_test' else []
-        subprocess.run([cxx, *CXXFLAGS, '-static', '-o', test_exe(test), path, *linked], check=True)
+        subprocess.run([cxx, *CXXFLAGS, '-static', '-o', test_exe(test), path, *linked, '-lws2_32'],
+                       check=True)  # ws2_32 for the tests' own connections
 
     def run_test(test):
         given = ['--dll', windows_path(dll), '--ini', windows_path(os.path.join(PROJECT, 'DS2_GuardParry.ini'))]

@@ -4,9 +4,10 @@
 //
 // the parry window (parry_window.cpp), guard recovery (guard_recovery.cpp) and, with mode=plus and minus, what a
 // blocked hit takes (plus_minus.cpp), for the player's own character only. the start-up runs on a thread of its own: it
-// reads the settings, finds the game's code (game.cpp), makes sure no other Guard Parry is running (leftover.cpp) and
-// puts the hooks in place (install.cpp). everything it changes is only used in play, so it needs no early start. no
-// game files are replaced. log: DS2_GuardParry.log beside the DLL (log=1 or 2), rewritten at each launch.
+// reads the settings, keeps the game offline (offline.cpp), finds the game's code (game.cpp), makes sure no other Guard
+// Parry is running (leftover.cpp) and puts the hooks in place (install.cpp). everything it changes is only used at the
+// title screen or in play, so it needs no early start. no game files are replaced. log: DS2_GuardParry.log beside the
+// DLL (log=1 or 2), rewritten at each launch.
 //
 // Ultimate ASI Loader calls nothing in the DLL. DirectInput8Create is there for Mod Engine, which loaded versions up to
 // 1.1 in place of the game's dinput8.dll: a chain line pointed at this file would otherwise leave the game calling
@@ -70,14 +71,13 @@ bool alone(bool first, const OtherCopy &other) {
     return true;
 }
 
-// what keeps the game offline, and a warning if nothing that can be told does. the mod runs either way.
-void log_offline(const game::Code &code) {
-    const bool blocked = network_blocked();
-    modkit::log::line(1, "Mod Engine's network block %s; DS2 Clean Launch's offline start %s",
-                      blocked ? "on" : "not on", code.offline_start ? "on" : "not on");
-    if (!blocked && !code.offline_start)
-        modkit::log::line(1, "nothing found that keeps the game offline. Guard Parry is for offline play: see "
-                             "\"Playing offline\" in its readme");
+// this process is the game, by its file's name: the loader starts in other programs in its folder too
+bool in_game() {
+    wchar_t path[1024];
+    const DWORD n = GetModuleFileNameW(nullptr, path, 1024);
+    if (!n || n >= 1024) return false;
+    const wchar_t *name = wcsrchr(path, L'\\');
+    return !_wcsicmp(name ? name + 1 : path, L"DarkSoulsII.exe");
 }
 
 DWORD WINAPI worker(LPVOID) {
@@ -97,7 +97,9 @@ DWORD WINAPI worker(LPVOID) {
     if (unknown.mode[0]) modkit::log::line(1, "%s", unknown.mode);
     if (!modkit::ini::module_dir(nullptr, game_dir, 1024)) game_dir[0] = 0;
 
+    // before anything else, and whatever comes of the rest: an older Guard Parry that runs instead doesn't do it
     auto *exe = (uint8_t *)GetModuleHandleW(nullptr);
+    if (in_game()) keep_offline(exe);
     LARGE_INTEGER frequency, start, end;
     QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&start);
@@ -106,11 +108,7 @@ DWORD WINAPI worker(LPVOID) {
     // right before the hooks go in. one that Mod Engine chains is loaded by now: it is loaded while the process starts,
     // before any thread runs.
     const OtherCopy other = find_other_copy(g_self, game_dir);
-    if (!alone(first, other)) {
-        // up to 1.1 there was no such warning
-        if (other.kind == OtherCopy::old) log_offline(code);
-        return 0;
-    }
+    if (!alone(first, other)) return 0;
     const uint32_t timestamp = modkit::pe_timestamp(exe);
     const char *why = code.why[0] ? code.why : settings.mode != Mode::standard ? code.damage_why : "";
     if (why[0]) {
@@ -124,7 +122,6 @@ DWORD WINAPI worker(LPVOID) {
     if (failed) modkit::log::line(1, "couldn't hook %s", failed);
     modkit::log::line(1, "parry window %s; guard recovery %s", failed ? "FAILED" : "on",
                       failed ? "FAILED" : !settings.lock ? "off (lock=0)" : "on");
-    log_offline(code);
     return 0;
 }
 

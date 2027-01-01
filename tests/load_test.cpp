@@ -8,6 +8,7 @@
 // folder's name isn't ASCII, as a player's may not be. this program isn't the game, so there the DLL must log its
 // settings and change nothing.
 
+#include <winsock2.h>
 #include <windows.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -29,11 +30,12 @@ struct Setup {
     const char *ini = nullptr;   // the settings file's text, or none
     Second second = {};          // a second copy of the DLL
     const char *chain = nullptr; // the DLL that modengine.ini chains, or no modengine.ini
+    const wchar_t *program = L"host.exe";  // what the program that loads the DLL is called
 };
 
 // what came of it
 struct Result {
-    int status = -1;        // the child's exit status (0: every check in host() passed), or -1 if it couldn't run
+    int status = -1;        // the child's exit status: 0 or BLOCKED if every check in host() passed, -1 if it didn't run
     bool logged = false;    // the DLL wrote its log
     char log[4096] = {};    // DS2_GuardParry.log
     char log2[4096] = {};   // DS2_GuardParry_2.log
@@ -94,7 +96,7 @@ static Result load(const Setup &setup) {
         _snwprintf(path, MAX_PATH, L"%ls\\modengine.ini", dir);
         write_file(path, text, (size_t)n);
     }
-    _snwprintf(path, MAX_PATH, L"%ls\\host.exe", dir);
+    _snwprintf(path, MAX_PATH, L"%ls\\%ls", dir, setup.program);
     if (!CopyFileW(self, path, FALSE)) return r;
     _snwprintf(cmd, 3 * MAX_PATH, L"\"%ls\" --host %ls", path,
                setup.second.loaded ? setup.second.path : L"DS2_GuardParry.asi");
@@ -115,7 +117,7 @@ static Result load(const Setup &setup) {
         L"DS2_GuardParry.asi",   L"DS2_GuardParry.ini",   L"DS2_GuardParry.log",
         L"DS2_GuardParry_2.log", L"DS2_GuardParry_b.asi", L"DS2_GuardParry\\DS2_GuardParry.dll",
         L"modengine.ini",        L"host.exe",             L"DS2_GuardParry\\DS2_GuardParry.log",
-        L"DS2_GuardParry\\DS2_GuardParry.asi",
+        L"DS2_GuardParry\\DS2_GuardParry.asi",              L"DarkSoulsII.exe",
     };
     for (const wchar_t *name : files) {
         _snwprintf(path, MAX_PATH, L"%ls\\%ls", dir, name);
@@ -126,8 +128,10 @@ static Result load(const Setup &setup) {
     return r;
 }
 
-// the child: load the DLL (the second copy before it, if one is named), check its one export, and give the DLLs'
-// threads half a second to log
+static constexpr int BLOCKED = 20;  // the child's exit status if its connections are refused
+
+// the child: load the DLL (the second copy before it, if one is named), check its one export, give the DLLs' threads
+// half a second to log, and see whether a connection is refused
 static int host(const char *first) {
     if (strcmp(first, "DS2_GuardParry.asi")) {
         if (!LoadLibraryA(first)) return 2;
@@ -148,7 +152,12 @@ static int host(const char *first) {
     void *input = nullptr;
     if (!create || create(GetModuleHandleW(nullptr), 0x0800, DIRECT_INPUT_8W, &input, nullptr) || !input) return 6;
     Sleep(500);
-    return 0;
+    // with no socket, Windows' own connect says so, and the mod's stand-in says there is no network
+    WSADATA data;
+    sockaddr_in a = {};
+    a.sin_family = AF_INET;
+    if (WSAStartup(MAKEWORD(2, 2), &data) || !connect(INVALID_SOCKET, (const sockaddr *)&a, sizeof a)) return 7;
+    return WSAGetLastError() == WSAENETUNREACH ? BLOCKED : 0;
 }
 
 static bool has(const char *log, const char *text) { return strstr(log, text) != nullptr; }
@@ -202,12 +211,19 @@ static void stays_out_while_an_older_one_runs_and_says_what_to_delete() {
     CHECK(!has(r.log, "timestamp"));  // it went no further
 }
 
-// 1.1 has no such warning, and a player who updated has read that the log says so
-static void warns_that_nothing_keeps_the_game_offline_while_an_older_one_runs() {
-    Result r = load({"online", nullptr, {L"DS2_GuardParry\\DS2_GuardParry.dll", true, true}, CHAINED});
-    CHECK(r.status == 0);
-    CHECK(has(r.log, "Mod Engine's network block not on; DS2 Clean Launch's offline start not on\n"));
-    CHECK(has(r.log, "nothing found that keeps the game offline. Guard Parry is for offline play"));
+static void keeps_the_game_offline_even_where_it_finds_nothing_to_change() {
+    Result r = load({"offline", nullptr, {}, nullptr, L"DarkSoulsII.exe"});
+    CHECK(r.status == BLOCKED);
+    CHECK(has(r.log, "the game is kept offline (its own connections, 1 of 1 refused)\n"));
+    CHECK(has(r.log, "; nothing changed\n"));
+}
+
+static void keeps_the_game_offline_while_an_older_one_runs() {
+    Result r = load({"online", nullptr, {L"DS2_GuardParry\\DS2_GuardParry.dll", true, true}, CHAINED,
+                     L"DarkSoulsII.exe"});
+    CHECK(r.status == BLOCKED);
+    CHECK(has(r.log, "the game is kept offline (its own connections, 1 of 1 refused)\n"));
+    CHECK(has(r.log, "an older Guard Parry is running, so this one changed nothing."));
 }
 
 static void goes_on_beside_an_older_one_not_loaded_but_says_to_delete_it() {
@@ -240,7 +256,8 @@ static const modkit::test::Case CASES[] = {
     CASE(warns_about_values_it_doesnt_know),
     CASE(writes_no_log_with_log_0),
     CASE(stays_out_while_an_older_one_runs_and_says_what_to_delete),
-    CASE(warns_that_nothing_keeps_the_game_offline_while_an_older_one_runs),
+    CASE(keeps_the_game_offline_even_where_it_finds_nothing_to_change),
+    CASE(keeps_the_game_offline_while_an_older_one_runs),
     CASE(goes_on_beside_an_older_one_not_loaded_but_says_to_delete_it),
     CASE(of_two_copies_in_one_folder_the_second_stays_out_in_a_log_of_its_own),
     CASE(a_copy_that_stays_out_leaves_the_usual_log_to_the_one_that_runs),

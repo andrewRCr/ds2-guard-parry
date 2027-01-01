@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: MIT
 
-// offline.h: whether the game's network is blocked, as Mod Engine's blockNetworkAccess=1 blocks it
+// offline.h: keeps the game offline
 //
-// Guard Parry changes gameplay, so it is for offline play. Mod Engine makes Windows' sockets fail to start for the
-// whole process, so starting them here shows whether it did.
+// Guard Parry changes gameplay, so it is for offline play, and it sees to that itself: while it is installed, the
+// game's own connections and name lookups fail as they do with no network. Steam's and other mods' connections are
+// theirs.
 
 #pragma once
 
+#include <stdint.h>
+
 namespace gp {
 
-/// the process can't start Windows' sockets, so nothing in it reaches the network through them
-bool network_blocked();
+/// refuse the game's own connections, and say in the log whether that worked. the first of each kind that the game
+/// tries goes in the log too.
+/// @param exe the game in memory
+void keep_offline(uint8_t *exe);
 
 }  // namespace gp
