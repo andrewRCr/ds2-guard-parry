@@ -54,8 +54,6 @@ Launch](https://github.com/andrewRCr/ds2-clean-launch) skips it.
 
 To play online, remove Guard Parry first.
 
-It hasn't been tested with Seamless Co-op.
-
 ## Settings
 
 Change them in `DS2_GuardParry.ini`, then restart the game.
@@ -109,8 +107,8 @@ option too.
 
 ## Tested
 
-1.2.1 was tested on Windows and SteamOS with the Steam version of the game: with Mod Engine 0.1.16 and DS2 Clean Launch
-1.2, and with no other mods.
+Tested on Windows and SteamOS with the Steam version of the game, on its own and alongside DS2 Clean Launch and Mod
+Engine.
 
 ## Build
 

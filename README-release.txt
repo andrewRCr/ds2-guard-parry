@@ -51,8 +51,6 @@ The game still tries to connect at the title screen, and says that it can't. Tha
 
 To play online, remove Guard Parry first.
 
-It hasn't been tested with Seamless Co-op.
-
 SETTINGS
 Change them in DS2_GuardParry.ini, then restart the game.
 
@@ -98,8 +96,8 @@ Delete the DS2_GuardParry files from the Game folder. If no other mod needs them
 option too.
 
 TESTED
-1.2.1 was tested on Windows and SteamOS with the Steam version of the game: with Mod Engine 0.1.16 and DS2 Clean Launch
-1.2, and with no other mods.
+Tested on Windows and SteamOS with the Steam version of the game, on its own and alongside DS2 Clean Launch and Mod
+Engine.
 
 CREDITS AND LICENSE
 Loaded by Ultimate ASI Loader (ThirteenAG, MIT), included as winmm.dll. SilkySouls2 (borgCode, MIT) gave the starting
