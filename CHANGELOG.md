@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2 (unreleased)
+## 1.2 (2026-12-31)
 
 - Changed: Guard Parry now comes with its own loader, Ultimate ASI Loader, as `winmm.dll`. It no longer uses Mod
   Engine's `chainDInput8DLLPath` line, so it can be used with a mod that does. Mod Engine is still needed to keep the

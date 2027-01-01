@@ -32,8 +32,8 @@ To check that it's working, start the game, then look in the Game folder for DS2
 "parry window on; guard recovery on".
 
 Already have a winmm.dll, or an ASI loader? The included winmm.dll is Ultimate ASI Loader, which starts this mod. If
-another mod already gave you that loader, you only need one copy: keep the newer one. No other Dark
-Souls II mod is known to use that name for anything else.
+another mod already gave you that loader, you only need one copy: keep the newer one. No other Dark Souls II mod is
+known to use that name for anything else.
 
 UPDATING FROM 1.1 OR EARLIER
 Mod Engine no longer loads Guard Parry, and its files are now in the Game folder itself.
@@ -97,7 +97,8 @@ Delete the DS2_GuardParry files from the Game folder. If no other mod needs them
 option too.
 
 TESTED
-1.2 hasn't been tested in game yet.
+1.2 was tested on Windows and SteamOS with the Steam version of the game, with Mod Engine 0.1.16 and 0.1.13, both
+alongside other mods and without them.
 
 CREDITS AND LICENSE
 Loaded by Ultimate ASI Loader (ThirteenAG, MIT), included as winmm.dll. SilkySouls2 (borgCode, MIT) gave the starting

@@ -33,8 +33,8 @@ To check that it's working, start the game, then look in the `Game` folder for `
 "parry window on; guard recovery on".
 
 **Already have a `winmm.dll`, or an ASI loader?** The included `winmm.dll` is Ultimate ASI Loader, which starts this
-mod. If another mod already gave you that loader, you only need one copy: keep the newer one. No other Dark
-Souls II mod is known to use that name for anything else.
+mod. If another mod already gave you that loader, you only need one copy: keep the newer one. No other Dark Souls II mod
+is known to use that name for anything else.
 
 ## Updating from 1.1 or earlier
 
@@ -108,7 +108,8 @@ option too.
 
 ## Tested
 
-1.2 hasn't been tested in game yet.
+1.2 was tested on Windows and SteamOS with the Steam version of the game, with Mod Engine 0.1.16 and 0.1.13, both
+alongside other mods and without them.
 
 ## Build
 
