@@ -108,8 +108,8 @@ Delete the DS2_GuardParry files from the Game folder. If no other mod needs them
 option too.
 
 TESTED
-1.2 was tested on Windows and SteamOS with the Steam version of the game, with Mod Engine 0.1.16 and 0.1.13, both
-alongside other mods and without them.
+1.2.1 was tested on Windows and SteamOS with the Steam version of the game and Mod Engine 0.1.16's network block on, both
+alongside DS2 Clean Launch and with no other mods.
 
 CREDITS AND LICENSE
 Loaded by Ultimate ASI Loader (ThirteenAG, MIT), included as winmm.dll. SilkySouls2 (borgCode, MIT) gave the starting

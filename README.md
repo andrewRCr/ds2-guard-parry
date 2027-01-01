@@ -121,8 +121,8 @@ option too.
 
 ## Tested
 
-1.2 was tested on Windows and SteamOS with the Steam version of the game, with Mod Engine 0.1.16 and 0.1.13, both
-alongside other mods and without them.
+1.2.1 was tested on Windows and SteamOS with the Steam version of the game and Mod Engine 0.1.16's network block on, both
+alongside DS2 Clean Launch and with no other mods.
 
 ## Build
 
