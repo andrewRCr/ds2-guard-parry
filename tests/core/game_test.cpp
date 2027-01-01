@@ -13,7 +13,7 @@ static void nothing_is_found_in_another_program() {
     MadeUpImage m;
     game::Code c = game::find(m.base);
     CHECK(!strcmp(c.why, "the game's class PlayerDamageActionCtrl not found"));
-    CHECK(!c.update.at && !c.map_call && !c.hit.at && !c.damage.at);
+    CHECK(!c.update.at && !c.map_call && !c.hit.at && !c.damage.at && !c.offline_start);
 }
 
 static void an_image_without_code_is_refused() {
@@ -33,6 +33,7 @@ static bool finds_all(uint8_t *img, uint64_t loaded_at) {
     CHECK(c.hit.at == (uint64_t *)(img + 0x10c9ce8) + 19 && c.hit.fn == img + 0x138510);
     CHECK(c.guard == img + 0x139eb0);
     CHECK(c.damage.at == (uint64_t *)(img + 0x10c9ce8) + 14 && c.damage.fn == img + 0x137aa0);
+    CHECK(!c.offline_start);
     return !modkit::test::case_failed();
 }
 
@@ -169,6 +170,16 @@ static void a_different_call_target_doesnt_matter() {
     VirtualFree(img, 0, MEM_RELEASE);
 }
 
+static void clean_launchs_offline_start_is_noticed() {
+    uint8_t *img = real_game();
+    if (!img) return;
+    CHECK(!memcmp(img + 0xf9077, "\x74\x12", 2));
+    memcpy(img + 0xf9077, "\x90\x90", 2);
+    const game::Code c = game::find(img, EXE_BASE);
+    CHECK(c.offline_start && !c.why[0]);
+    VirtualFree(img, 0, MEM_RELEASE);
+}
+
 static const modkit::test::Case CASES[] = {
     CASE(nothing_is_found_in_another_program),
     CASE(an_image_without_code_is_refused),
@@ -179,6 +190,7 @@ static const modkit::test::Case CASES[] = {
     CASE(a_changed_damage_record_only_matters_to_plus_and_minus),
     CASE(a_place_already_hooked_is_refused_and_names_the_hooks_file),
     CASE(a_different_call_target_doesnt_matter),
+    CASE(clean_launchs_offline_start_is_noticed),
 };
 
 int main(int argc, char **argv) { return modkit::test::run(CASES, argc, argv); }

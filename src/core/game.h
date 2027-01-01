@@ -32,6 +32,7 @@ struct Code {
     Slot hit;                      ///< the hit check, for each hit on a player character
     void *guard = nullptr;         ///< the guard check it makes
     Slot damage;                   ///< the damage record, for each hit on a player character
+    bool offline_start = false;    ///< DS2 Clean Launch's offline start is in place
     char why[256] = {};            ///< why the hooks can't go in, or empty
     /// why the damage record can't be hooked, or empty; only mode=plus and minus need it
     char damage_why[256] = {};

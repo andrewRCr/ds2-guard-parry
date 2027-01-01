@@ -18,9 +18,10 @@
 namespace gp::game {
 namespace {
 
-enum Anchor { PARRY_UP, GUARD_POSE, PAD_OF, ANCHORS };
+enum Anchor { PARRY_UP, GUARD_POSE, PAD_OF, OFFLINE_START, ANCHORS };
 
-constexpr const char *kAnchors[ANCHORS] = {pat::kParryUpAnchor, pat::kGuardPoseAnchor, pat::kPadOfAnchor};
+constexpr const char *kAnchors[ANCHORS] = {pat::kParryUpAnchor, pat::kGuardPoseAnchor, pat::kPadOfAnchor,
+                                           pat::kOfflineStart};
 
 // one search: the image, what was found in it, and where the reason for a failure goes
 struct Search {
@@ -144,6 +145,7 @@ Code find(uint8_t *base, uint64_t loaded_at) {
     modkit::scan::Pattern patterns[ANCHORS];
     for (int i = 0; i < ANCHORS; i++) modkit::scan::parse(kAnchors[i], &patterns[i]);
     modkit::scan::find(s.text, s.text_size, patterns, ANCHORS, s.found);
+    out.offline_start = s.found[OFFLINE_START].count == 1;
     uint64_t *vt = s.vtable(pat::kPlayerDamage, pat::kDamageHpSlot);
     if (vt && s.player(&out) && s.input(&out)) s.hit(vt, &out);
     s.why = out.damage_why;

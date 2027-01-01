@@ -27,7 +27,7 @@
 #include <stdint.h>
 #include <wchar.h>
 
-#define VERSION "1.2"
+#define VERSION "1.2.1"
 
 namespace gp {
 namespace {
@@ -70,9 +70,13 @@ bool alone(bool first, const OtherCopy &other) {
     return true;
 }
 
-void warn_if_online() {
-    if (!network_blocked())
-        modkit::log::line(1, "Mod Engine's network block isn't on. Guard Parry is for offline play: see "
+// what keeps the game offline, and a warning if nothing that can be told does. the mod runs either way.
+void log_offline(const game::Code &code) {
+    const bool blocked = network_blocked();
+    modkit::log::line(1, "Mod Engine's network block %s; DS2 Clean Launch's offline start %s",
+                      blocked ? "on" : "not on", code.offline_start ? "on" : "not on");
+    if (!blocked && !code.offline_start)
+        modkit::log::line(1, "nothing found that keeps the game offline. Guard Parry is for offline play: see "
                              "\"Playing offline\" in its readme");
 }
 
@@ -104,7 +108,7 @@ DWORD WINAPI worker(LPVOID) {
     const OtherCopy other = find_other_copy(g_self, game_dir);
     if (!alone(first, other)) {
         // up to 1.1 there was no such warning
-        if (other.kind == OtherCopy::old) warn_if_online();
+        if (other.kind == OtherCopy::old) log_offline(code);
         return 0;
     }
     const uint32_t timestamp = modkit::pe_timestamp(exe);
@@ -120,7 +124,7 @@ DWORD WINAPI worker(LPVOID) {
     if (failed) modkit::log::line(1, "couldn't hook %s", failed);
     modkit::log::line(1, "parry window %s; guard recovery %s", failed ? "FAILED" : "on",
                       failed ? "FAILED" : !settings.lock ? "off (lock=0)" : "on");
-    warn_if_online();
+    log_offline(code);
     return 0;
 }
 
